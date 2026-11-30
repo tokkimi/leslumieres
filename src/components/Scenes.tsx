@@ -122,7 +122,7 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string, ligh
             <div className="kiosk__screen">
               <video className="kiosk__video" src="/assets/video/borne.mp4" poster="/assets/video/borne-poster.webp" muted loop playsInline preload="metadata" aria-hidden="true" />
               <span className="kiosk__shade" />
-              <img src={LOGO_FONCE} alt="" className="kiosk__logo" />
+              <img src={LOGO} alt="" className="kiosk__logo" />
               <span className="kiosk__touch"><span className="kt-long">Touchez pour commander</span><span className="kt-short">Commander</span></span>
             </div>
           </button>

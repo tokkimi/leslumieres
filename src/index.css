@@ -904,14 +904,7 @@ body { overscroll-behavior-x: none; }
 .e3.is-through .e3-logo, .e3.is-gone .e3-logo { animation: none; }
 .e3-logo__shine { display: none !important; }
 
-/* ---------- Borne version claire : même borne, écran sur fond blanc ---------- */
-.kiosk--light .kiosk__screen { background: #faf7f2; box-shadow: inset 0 0 0 2px #d9d3ca, 0 0 0 1px #9a958d; }
-.kiosk--light .kiosk__video { opacity: .55; filter: saturate(1.05) brightness(1.08); }
-.kiosk--light .kiosk__shade { background: linear-gradient(rgba(250, 247, 242, .96), rgba(250, 247, 242, .35) 32%, rgba(250, 247, 242, .3) 62%, rgba(250, 247, 242, .96)); }
-.kiosk--light .kiosk__screen::after { background: linear-gradient(120deg, rgba(255, 255, 255, .35), transparent 30%); }
-.kiosk--light .kiosk__logo { filter: drop-shadow(0 2px 6px rgba(120, 80, 30, .18)); }
-.kiosk--light .kiosk__touch { color: #faf7f2; background: #1c1712; }
-.kiosk--light.is-awake .kiosk__screen { box-shadow: inset 0 0 0 2px #d9d3ca, 0 0 0 1px #9a958d, 0 0 30px rgba(255, 240, 210, .35); }
+/* ---------- Borne version claire : même borne et même vidéo, seule l'interface de commande est claire ---------- */
 /* interface de la borne en clair */
 .kiosk-ui--light {
   --noir: #faf7f2; --surface: #ffffff; --surface-2: #f3eee6; --sh-d: #d8d1c6; --sh-l: #ffffff;
