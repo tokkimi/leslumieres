@@ -102,7 +102,6 @@ export default function App() {
             images={heroImages}
             logo={LOGO}
           >
-            <p className="script text-[var(--ambre)] text-3xl mt-3 mb-0" style={{ textShadow: '0 0 18px rgba(240,189,110,.45)' }}>depuis 2020</p>
             <div className="mx-auto mt-7 w-[min(340px,100%)]"><ModeSwitch mode={mode} setMode={setMode} /></div>
           </FloatingFoodHero>
           <div className="absolute inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom,0px))] z-30 flex justify-center">

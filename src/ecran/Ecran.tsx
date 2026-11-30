@@ -8,7 +8,7 @@ import montdorPhoto from './img/montdor-photo.jpg'
 import montdorPhoto2 from './img/montdor-photo2.jpg'
 import { DISHES, BRUNCH, LISTS, PROGRAMS, SCREENS, loopFor, type Fx, type Row, type Scene, type Screen, type Spot } from './screens'
 
-const LOGO = '/assets/img/logo/les-lumieres-clair.svg'
+const LOGO = '/assets/img/logo/les-lumieres.webp'
 const price = (n: number) => n.toFixed(2).replace('.', ',')
 const priceOf = (id: string) => PRODUCTS[id]?.p ?? 0
 const params = new URLSearchParams(location.search)
@@ -114,7 +114,7 @@ function Logo() {
         <img src={LOGO} alt="Les Lumières" />
         <span className="logo__shine" />
       </div>
-      <p className="logo__sub">Champs-sur-Marne · depuis 2020</p>
+      <p className="logo__sub">Champs-sur-Marne · cuisine du monde</p>
     </div>
   )
 }
