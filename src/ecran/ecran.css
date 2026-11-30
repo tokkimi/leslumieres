@@ -695,3 +695,6 @@ img { display: block; }
 .dt--half .dt__plate { top: 40px; width: 600px; height: 470px; margin-right: -300px; }
 .half--dish .dx h2 { font-size: 62px; }
 .half--dish .dx { bottom: 30px; }
+/* nouveau logo (plus haut) */
+.logo__wrap { width: 600px; margin-top: -60px; }
+.logo__sub { bottom: 56px; }
