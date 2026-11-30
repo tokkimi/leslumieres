@@ -924,3 +924,13 @@ body { overscroll-behavior-x: none; }
   --foreground: #1c1712; --background: #faf7f2; --primary: #1c1712; --primary-foreground: #faf7f2; --muted-foreground: #5d554b; --border: #e6dfd4;
   background: var(--noir); color: var(--blanc); box-shadow: inset 0 0 0 2px #e0d9cf;
 }
+/* sélecteur écran noir / écran blanc au-dessus de la borne */
+.ktheme { position: relative; z-index: 4; flex: none; align-self: center; display: inline-flex; gap: 4px; margin: 8px auto 10px; padding: 4px; border-radius: 999px; background: rgba(11, 10, 9, .72); backdrop-filter: blur(8px); border: 1px solid rgba(245, 239, 229, .18); }
+.ktheme button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: background .3s, color .3s; white-space: nowrap; }
+.ktheme button[aria-pressed="true"] { background: var(--blanc); color: var(--noir); }
+.ktheme__dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(245, 239, 229, .5); }
+.ktheme__dot--noir { background: #0b0a09; } .ktheme__dot--blanc { background: #faf7f2; }
+.ktheme button[aria-pressed="true"] .ktheme__dot { box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+@media (max-width: 860px) { #borne-kiosk-blanc .next-step { display: none; } #borne-kiosk-blanc .kiosk-stage { padding-bottom: 6px; } .ktheme { margin: 4px auto 6px; } .ktheme button { height: 32px; padding: 0 12px; font-size: 10px; } }
+.ktheme .kt-long { display: inline; margin-right: -4px; }
+@media (max-width: 860px) { .ktheme .kt-long { display: none; } }

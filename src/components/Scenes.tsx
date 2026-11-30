@@ -99,6 +99,7 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string, ligh
       </section>
 
       <section id="borne-kiosk" ref={ref} className="scene screen gutter">
+        <KioskTheme light={false} />
         <div className="kiosk-stage">
           <button type="button" className={`kiosk kiosk--big${awake ? ' is-awake' : ''}`} onClick={() => openKiosk()} aria-label="Ouvrir la borne de commande">
             <div className="kiosk__screen">
@@ -115,6 +116,7 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string, ligh
 
       {/* La même borne, écran sur fond blanc */}
       <section id="borne-kiosk-blanc" ref={refLight} className="scene screen gutter">
+        <KioskTheme light />
         <div className="kiosk-stage">
           <button type="button" className={`kiosk kiosk--big kiosk--light${awakeLight ? ' is-awake' : ''}`} onClick={() => openKiosk(undefined, true)} aria-label="Ouvrir la borne de commande, version claire">
             <div className="kiosk__screen">
@@ -128,6 +130,17 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string, ligh
         <div className="next-step"><button type="button" onClick={next}>Ensuite, la vitrine des desserts <ArrowDown size={15} /></button></div>
         <div className="floor" />
       </section>
+    </div>
+  )
+}
+
+/* Choix de l'écran de la borne : noir ou blanc (fait défiler jusqu'à l'autre borne) */
+function KioskTheme({ light }: { light: boolean }) {
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  return (
+    <div className="ktheme" role="group" aria-label="Couleur de l'écran de la borne">
+      <button type="button" aria-pressed={!light} onClick={() => light && go('borne-kiosk')}><i className="ktheme__dot ktheme__dot--noir" /><span className="kt-long">Écran </span>noir</button>
+      <button type="button" aria-pressed={light} onClick={() => !light && go('borne-kiosk-blanc')}><i className="ktheme__dot ktheme__dot--blanc" /><span className="kt-long">Écran </span>blanc</button>
     </div>
   )
 }
