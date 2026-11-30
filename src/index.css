@@ -886,17 +886,17 @@ body { overscroll-behavior-x: none; }
 .e3-logo__halo, .e3-logo__rays { display: none !important; }
 .e3-logo img { opacity: 1 !important; transform: none !important; filter: brightness(.28) saturate(.6); animation: e3neonTube 2.2s steps(1, end) .3s forwards !important; }
 @keyframes e3neonTube {
-  0%   { filter: brightness(.28) saturate(.6); }
-  8%   { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 16px rgba(240, 180, 100, .8)); }
-  11%  { filter: brightness(.28) saturate(.6); }
-  19%  { filter: brightness(.28) saturate(.6); }
-  21%  { filter: brightness(1.1) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 16px rgba(240, 180, 100, .8)); }
-  24%  { filter: brightness(.4) saturate(.7); }
-  27%  { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 18px rgba(240, 180, 100, .8)); }
-  44%  { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 18px rgba(240, 180, 100, .8)); }
+  0%   { filter: brightness(.3) saturate(.6); }
+  8%   { filter: brightness(1) drop-shadow(0 0 2px rgba(255, 226, 170, .7)) drop-shadow(0 0 8px rgba(240, 180, 100, .45)); }
+  11%  { filter: brightness(.3) saturate(.6); }
+  19%  { filter: brightness(.3) saturate(.6); }
+  21%  { filter: brightness(1) drop-shadow(0 0 2px rgba(255, 226, 170, .7)) drop-shadow(0 0 8px rgba(240, 180, 100, .45)); }
+  24%  { filter: brightness(.42) saturate(.7); }
+  27%  { filter: brightness(1) drop-shadow(0 0 2px rgba(255, 226, 170, .7)) drop-shadow(0 0 9px rgba(240, 180, 100, .45)); }
+  44%  { filter: brightness(1) drop-shadow(0 0 2px rgba(255, 226, 170, .7)) drop-shadow(0 0 9px rgba(240, 180, 100, .45)); }
   46%  { filter: brightness(.55) saturate(.8); }
-  48%  { filter: brightness(1.2) drop-shadow(0 0 3px rgba(255, 236, 200, 1)) drop-shadow(0 0 10px rgba(255, 210, 140, .9)) drop-shadow(0 0 30px rgba(240, 170, 90, .65)); }
-  100% { filter: brightness(1.2) drop-shadow(0 0 3px rgba(255, 236, 200, 1)) drop-shadow(0 0 10px rgba(255, 210, 140, .9)) drop-shadow(0 0 30px rgba(240, 170, 90, .65)); }
+  48%  { filter: brightness(.98) drop-shadow(0 0 1.5px rgba(255, 230, 190, .75)) drop-shadow(0 0 10px rgba(240, 175, 95, .42)); }
+  100% { filter: brightness(.98) drop-shadow(0 0 1.5px rgba(255, 230, 190, .75)) drop-shadow(0 0 10px rgba(240, 175, 95, .42)); }
 }
 /* léger bourdonnement du néon une fois allumé */
 .e3-logo { animation: e3hum 3.2s steps(1, end) 3s infinite; }
