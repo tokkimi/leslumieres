@@ -27,7 +27,7 @@ export default function App() {
   const [cart, setCart] = useState<Line[]>(() => store.get('cart', []))
   const [flash, setFlash] = useState(0)
   const [product, setProduct] = useState<ProductRef | null>(null)
-  const [kiosk, setKiosk] = useState<{ start?: string } | null>(null)
+  const [kiosk, setKiosk] = useState<{ start?: string; light?: boolean } | null>(null)
   const [panel, setPanel] = useState<null | 'cart' | 'caisse'>(null)
   const [account, setAccount] = useState(false)
   const [toastMsg, setToastMsg] = useState('')
@@ -112,7 +112,7 @@ export default function App() {
           </div>
         </div>
 
-        <BorneScene openKiosk={cat => setKiosk({ start: cat })} next={() => go('vitrine')} />
+        <BorneScene openKiosk={(cat, light) => setKiosk({ start: cat, light })} next={() => go('vitrine')} />
         <VitrineScene onPick={pick} cartQty={cartQty} next={() => go('bar')} />
         <BarScene onPick={pick} cartQty={cartQty} count={count} onFinish={() => setPanel(count ? 'caisse' : 'cart')} />
 
@@ -148,7 +148,7 @@ export default function App() {
       <CartLamp count={count} flash={flash} onOpen={() => setPanel('cart')} />
       <ContactBubble toast={toast} />
 
-      {kiosk && <KioskOverlay start={kiosk.start} mode={mode} setMode={setMode} total={total} count={count} cartQty={cartQty} onClose={() => setKiosk(null)} onPick={pick} onCart={() => { setKiosk(null); setPanel('cart') }} />}
+      {kiosk && <KioskOverlay start={kiosk.start} light={kiosk.light} mode={mode} setMode={setMode} total={total} count={count} cartQty={cartQty} onClose={() => setKiosk(null)} onPick={pick} onCart={() => { setKiosk(null); setPanel('cart') }} />}
       {product && <ProductSheet p={product} toast={toast} onClose={() => setProduct(null)} onAdd={(o, n, q, from) => { addToCart(product, o, n, q, from); setProduct(null) }} />}
       {panel === 'cart' && <CartDrawer cart={cart} mode={mode} setMode={setMode} onQty={changeQty} onClose={() => setPanel(null)} onCheckout={() => setPanel('caisse')} />}
       {panel === 'caisse' && <Caisse cart={cart} mode={mode} setMode={setMode} onClose={() => setPanel(null)} onPaid={() => setCart([])} onLogin={() => setAccount(true)} onBack={() => setPanel('cart')} />}

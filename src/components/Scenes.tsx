@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ChevronRight, Plus, X } from 'lucide-react'
-import { CATS, GROUPS, LOGO, catById, countCat, eur, img, type Category, type Mode, type ProductRef, PRODUCTS } from '@/lib/menu'
+import { CATS, GROUPS, LOGO, LOGO_FONCE, catById, countCat, eur, img, type Category, type Mode, type ProductRef, PRODUCTS } from '@/lib/menu'
 import { Modal, ModeSwitch } from '@/components/Overlays'
 import { Bocaux, Boules, CadreNeon, Guirlande, Plafond } from '@/components/Lights'
 import { Scroller } from '@/components/Scroller'
@@ -27,7 +27,7 @@ function buildBoards(): Board[] {
   ]
 }
 
-export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string) => void; next: () => void }) {
+export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string, light?: boolean) => void; next: () => void }) {
   const boards = useMemo(buildBoards, [])
   const [awake, setAwake] = useState(false)
   const ref = useRef<HTMLElement>(null)
@@ -41,6 +41,20 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string) => v
       })
     }, { threshold: .2 })
     if (ref.current) io.observe(ref.current)
+    return () => io.disconnect()
+  }, [])
+
+  const [awakeLight, setAwakeLight] = useState(false)
+  const refLight = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => {
+      setAwakeLight(e.isIntersecting)
+      refLight.current?.querySelectorAll('video').forEach(v => {
+        if (e.isIntersecting && v.offsetParent) v.play().catch(() => { /* l'affiche reste visible */ })
+        else v.pause()
+      })
+    }, { threshold: .2 })
+    if (refLight.current) io.observe(refLight.current)
     return () => io.disconnect()
   }, [])
 
@@ -95,6 +109,22 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string) => v
             </div>
           </button>
         </div>
+        <div className="next-step"><button type="button" onClick={() => document.getElementById('borne-kiosk-blanc')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>La borne, version claire <ArrowDown size={15} /></button></div>
+        <div className="floor" />
+      </section>
+
+      {/* La même borne, écran sur fond blanc */}
+      <section id="borne-kiosk-blanc" ref={refLight} className="scene screen gutter">
+        <div className="kiosk-stage">
+          <button type="button" className={`kiosk kiosk--big kiosk--light${awakeLight ? ' is-awake' : ''}`} onClick={() => openKiosk(undefined, true)} aria-label="Ouvrir la borne de commande, version claire">
+            <div className="kiosk__screen">
+              <video className="kiosk__video" src="/assets/video/borne.mp4" poster="/assets/video/borne-poster.webp" muted loop playsInline preload="metadata" aria-hidden="true" />
+              <span className="kiosk__shade" />
+              <img src={LOGO_FONCE} alt="" className="kiosk__logo" />
+              <span className="kiosk__touch"><span className="kt-long">Touchez pour commander</span><span className="kt-short">Commander</span></span>
+            </div>
+          </button>
+        </div>
         <div className="next-step"><button type="button" onClick={next}>Ensuite, la vitrine des desserts <ArrowDown size={15} /></button></div>
         <div className="floor" />
       </section>
@@ -103,15 +133,15 @@ export function BorneScene({ openKiosk, next }: { openKiosk: (cat?: string) => v
 }
 
 /* ================= Borne plein écran ================= */
-export function KioskOverlay({ start, mode, setMode, total, count, onClose, onPick, onCart, cartQty }: { start?: string; mode: Mode; setMode: (m: Mode) => void; total: number; count: number; onClose: () => void; onPick: Pick; onCart: () => void; cartQty: Record<string, number> }) {
+export function KioskOverlay({ start, light, mode, setMode, total, count, onClose, onPick, onCart, cartQty }: { start?: string; light?: boolean; mode: Mode; setMode: (m: Mode) => void; total: number; count: number; onClose: () => void; onPick: Pick; onCart: () => void; cartQty: Record<string, number> }) {
   const [cat, setCat] = useState<Category>(() => catById(start ?? CATS[0].id))
   const main = useRef<HTMLDivElement>(null)
   useEffect(() => { main.current?.scrollTo({ top: 0 }) }, [cat])
   return (
     <Modal onClose={onClose} ovClass="kiosk-ov" className="kiosk-dev" label="Borne de commande">
-      <div className="kiosk-ui">
+      <div className={`kiosk-ui${light ? ' kiosk-ui--light' : ''}`}>
         <header className="flex items-center gap-3 px-4 py-3 border-b border-[var(--line)]">
-          <img src={LOGO} alt="" className="h-9 w-auto" />
+          <img src={light ? LOGO_FONCE : LOGO} alt="" className="h-9 w-auto" />
           <span className="hidden sm:block font-extrabold text-xs tracking-[.28em] uppercase mr-auto">Les Lumières</span>
           <div className="w-[min(300px,58vw)] ml-auto sm:ml-0"><ModeSwitch mode={mode} setMode={setMode} /></div>
           <button type="button" className="close !static !m-0 flex-none" onClick={onClose} aria-label="Fermer la borne"><X size={18} /></button>
