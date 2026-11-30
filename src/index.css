@@ -744,7 +744,7 @@ body.locked { scroll-snap-type: none; }
   animation: e3halo 2s ease 1.1s forwards, e3spin 60s linear infinite; }
 @keyframes e3spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 /* reflet qui traverse le logo une fois allumé */
-.e3-logo__shine { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/assets/img/logo/les-lumieres.webp) center / contain no-repeat; mask: url(/assets/img/logo/les-lumieres.webp) center / contain no-repeat; }
+.e3-logo__shine { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/assets/img/logo/les-lumieres.svg) center / contain no-repeat; mask: url(/assets/img/logo/les-lumieres.svg) center / contain no-repeat; }
 .e3-logo__shine::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 30%; left: -40%; background: linear-gradient(100deg, transparent, rgba(255, 250, 235, .85), transparent); animation: e3shine 1.6s ease-in-out 1.6s forwards; }
 @keyframes e3shine { to { left: 120%; } }
 .e3.is-through .e3-logo, .e3.is-gone .e3-logo { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
@@ -881,3 +881,25 @@ body { overscroll-behavior-x: none; }
 /* Fenêtres centrées (connexion) : toujours au milieu de l'écran, aussi sur mobile */
 .overlay.overlay--center { place-items: center !important; padding: 20px var(--gut-r) 20px var(--gut-l) !important; }
 .overlay--center .acc { margin: 0 auto; max-height: calc(100dvh - 40px); overflow-y: auto; }
+
+/* ---------- Démarrage : vrai néon (tubes éteints → grésillement → allumés), sans halo céleste ---------- */
+.e3-logo__halo, .e3-logo__rays { display: none !important; }
+.e3-logo img { opacity: 1 !important; transform: none !important; filter: brightness(.28) saturate(.6); animation: e3neonTube 2.2s steps(1, end) .3s forwards !important; }
+@keyframes e3neonTube {
+  0%   { filter: brightness(.28) saturate(.6); }
+  8%   { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 16px rgba(240, 180, 100, .8)); }
+  11%  { filter: brightness(.28) saturate(.6); }
+  19%  { filter: brightness(.28) saturate(.6); }
+  21%  { filter: brightness(1.1) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 16px rgba(240, 180, 100, .8)); }
+  24%  { filter: brightness(.4) saturate(.7); }
+  27%  { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 18px rgba(240, 180, 100, .8)); }
+  44%  { filter: brightness(1.15) drop-shadow(0 0 4px rgba(255, 226, 170, .95)) drop-shadow(0 0 18px rgba(240, 180, 100, .8)); }
+  46%  { filter: brightness(.55) saturate(.8); }
+  48%  { filter: brightness(1.2) drop-shadow(0 0 3px rgba(255, 236, 200, 1)) drop-shadow(0 0 10px rgba(255, 210, 140, .9)) drop-shadow(0 0 30px rgba(240, 170, 90, .65)); }
+  100% { filter: brightness(1.2) drop-shadow(0 0 3px rgba(255, 236, 200, 1)) drop-shadow(0 0 10px rgba(255, 210, 140, .9)) drop-shadow(0 0 30px rgba(240, 170, 90, .65)); }
+}
+/* léger bourdonnement du néon une fois allumé */
+.e3-logo { animation: e3hum 3.2s steps(1, end) 3s infinite; }
+@keyframes e3hum { 0%, 100% { opacity: 1; } 61% { opacity: .82; } 62% { opacity: 1; } 87% { opacity: .9; } 88% { opacity: 1; } }
+.e3.is-through .e3-logo, .e3.is-gone .e3-logo { animation: none; }
+.e3-logo__shine { display: none !important; }

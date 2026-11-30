@@ -8,7 +8,7 @@ import montdorPhoto from './img/montdor-photo.jpg'
 import montdorPhoto2 from './img/montdor-photo2.jpg'
 import { DISHES, BRUNCH, LISTS, PROGRAMS, SCREENS, loopFor, type Fx, type Row, type Scene, type Screen, type Spot } from './screens'
 
-const LOGO = '/assets/img/logo/les-lumieres.webp'
+const LOGO = '/assets/img/logo/les-lumieres.svg'
 const price = (n: number) => n.toFixed(2).replace('.', ',')
 const priceOf = (id: string) => PRODUCTS[id]?.p ?? 0
 const params = new URLSearchParams(location.search)

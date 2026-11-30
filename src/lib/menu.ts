@@ -18,8 +18,8 @@ export const countCat = (c: Category) => c.sections.reduce((n, s) => n + s.items
 declare const __ASSET_V__: string
 export const img = (id: string) => `/assets/img/plats/${id}.webp?v=${__ASSET_V__}`
 export const catImg = (id: string) => `/assets/img/categories/${id}.webp`
-export const LOGO = '/assets/img/logo/les-lumieres.webp'
-export const LOGO_FONCE = '/assets/img/logo/les-lumieres-fonce.webp'
+export const LOGO = '/assets/img/logo/les-lumieres.svg'
+export const LOGO_FONCE = '/assets/img/logo/les-lumieres-fonce.svg'
 export const eur = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 export const lower = (s: string) => s.toLowerCase()
 
