@@ -88,7 +88,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     const drift = () => { const d = Math.abs(el.currentTime - want()); return Math.min(d, (el.duration || Infinity) - d) }
     // écart signé (+ = en avance), ramené dans la boucle
     const ahead = () => { const D = el.duration || 0; let d = el.currentTime - want(); if (D) { if (d > D / 2) d -= D; if (d < -D / 2) d += D } return d }
-    let lastSeek = 0
+    let lastSeek = 0, rateOk = true, slowTicks = 0, lastD = 0
     const seek = () => { if (performance.now() - lastSeek < 10000) return; lastSeek = performance.now(); try { el.currentTime = want() } catch { /* */ } }
     const go = () => {
       if (sync && Number.isFinite(el.duration) && drift() > 1.5) seek()
@@ -104,8 +104,15 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       else if (loop && sync && el.readyState >= 3) {
         // recalage en douceur : on ralentit ou accélère de 5 % au lieu de sauter (les sauts font « accélérer » l'animation sur les télés)
         const d = ahead()
-        if (Math.abs(d) > 2) { el.playbackRate = 1; seek() }
-        else el.playbackRate = Math.abs(d) < 0.08 ? 1 : d > 0 ? 0.95 : 1.05
+        if (Math.abs(d) > 2 || (!rateOk && Math.abs(d) > 0.3)) { el.playbackRate = 1; seek() }
+        else {
+          const r = Math.abs(d) < 0.08 ? 1 : d > 0 ? 0.95 : 1.05
+          el.playbackRate = r
+          if (r !== 1 && Math.abs(el.playbackRate - r) > 0.01) rateOk = false // télé qui ignore la vitesse (LG) : on recalera par petits sauts
+          // vitesse acceptée mais sans effet réel : l'écart ne se réduit pas
+          if (r !== 1 && Math.abs(d) >= Math.abs(lastD) - 0.02) { if (++slowTicks >= 4) rateOk = false } else slowTicks = 0
+          lastD = d
+        }
       }
       diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s vitesse=${el.playbackRate}` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
