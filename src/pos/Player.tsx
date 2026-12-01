@@ -74,6 +74,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
   const src = pre && src0 ? m.url_r270 : src0
   const v = useRef<HTMLVideoElement>(null)
+  const offRef = useRef(offset); offRef.current = offset
   useEffect(() => {
     const el = v.current; if (!el) return
     // les télés (LG, Samsung) n'acceptent le lancement automatique que si la vidéo est muette « pour de vrai »
@@ -81,7 +82,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     if (role !== 'cur') { if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } } return }
     const start = performance.now() - elapsed
     // vidéo seule en boucle + synchro : la position vient directement de l'horloge commune → tous les écrans restent calés, boucle après boucle
-    const want = () => loop && sync && el.duration ? ((Date.now() + offset) / 1000) % el.duration : ((performance.now() - start) / 1000) % (el.duration || Infinity)
+    const want = () => loop && sync && el.duration ? ((Date.now() + offRef.current) / 1000) % el.duration : ((performance.now() - start) / 1000) % (el.duration || Infinity)
     const drift = () => { const d = Math.abs(el.currentTime - want()); return Math.min(d, (el.duration || Infinity) - d) }
     // écart signé (+ = en avance), ramené dans la boucle
     const ahead = () => { const D = el.duration || 0; let d = el.currentTime - want(); if (D) { if (d > D / 2) d -= D; if (d < -D / 2) d += D } return d }
@@ -104,7 +105,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
         if (Math.abs(d) > 2) { el.playbackRate = 1; seek() }
         else el.playbackRate = Math.abs(d) < 0.08 ? 1 : d > 0 ? 0.95 : 1.05
       }
-      diag(`${el.paused ? 'pause' : 'lit'} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
+      diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s vitesse=${el.playbackRate}` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
     return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go) }

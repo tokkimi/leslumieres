@@ -12,6 +12,20 @@ const q = new URLSearchParams(location.search)
 
 /** Décalage entre l'horloge de la télé et celle du serveur (pour que les écrans synchronisés tombent pile ensemble). */
 async function clockOffset() {
+  // horloge commune à la milliseconde : on interroge la base plusieurs fois et on garde l'échange le plus rapide
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined, key = import.meta.env.VITE_SUPABASE_KEY as string | undefined
+  if (url && key) {
+    let best: { rtt: number; off: number } | null = null
+    for (let i = 0; i < 6; i++) {
+      try {
+        const t0 = Date.now()
+        const r = await fetch(url + '/rest/v1/rpc/ll_now', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: '{}', cache: 'no-store' })
+        const t1 = Date.now(); const srv = Number(await r.json())
+        if (srv && (!best || t1 - t0 < best.rtt)) best = { rtt: t1 - t0, off: srv - (t0 + t1) / 2 }
+      } catch { /* */ }
+    }
+    if (best) return best.off
+  }
   const samples: number[] = []
   for (let i = 0; i < 3; i++) {
     try {
@@ -21,7 +35,7 @@ async function clockOffset() {
   }
   if (!samples.length) return 0
   samples.sort((a, b) => a - b); const o = samples[Math.floor(samples.length / 2)]
-  return Math.abs(o) < 1500 ? 0 : o // à la seconde près : on ne corrige que les vrais écarts
+  return Math.abs(o) < 1500 ? 0 : o
 }
 
 function App() {
@@ -30,13 +44,14 @@ function App() {
   const playlists = useLive('playlists')
   const media = useLive('media')
   const [offset, setOffset] = useState(0)
+  const offsetRef = useRef(0); offsetRef.current = offset
   const [ident, setIdent] = useState(false)
   const [hint, setHint] = useState(true)
   const lastCmd = useRef<number | null>(null)
   const sc = screens.rows.find(s => s.id === id)
   const pl = playlists.rows.find(p => p.id === sc?.playlist_id) || null
 
-  useEffect(() => { keepAwake(); clockOffset().then(setOffset); const t = setTimeout(() => setHint(false), 8000); return () => clearTimeout(t) }, [])
+  useEffect(() => { keepAwake(); clockOffset().then(setOffset); const ck = setInterval(() => clockOffset().then(setOffset), 600000); const t = setTimeout(() => setHint(false), 8000); return () => { clearTimeout(t); clearInterval(ck) } }, [])
   useEffect(() => { if (id) store.set('pos_screen', id) }, [id])
   // télé sans écran attribué : s'il ne reste qu'un seul écran jamais connecté, elle le prend toute seule
   useEffect(() => {
@@ -47,7 +62,7 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · horloge ${Math.round(offsetRef.current)} ms · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
     beat(); const first = setTimeout(beat, 12000); const i = setInterval(beat, 45000); return () => { clearInterval(i); clearTimeout(first) }
   }, [id])
   // commandes envoyées depuis l'admin
