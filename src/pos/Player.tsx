@@ -72,7 +72,9 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
 function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
-  const src = pre && src0 ? m.url_r270 : src0
+  const remote = pre && src0 ? m.url_r270 : src0
+  // vidéo en boucle : téléchargée une fois et gardée en mémoire → reboucle instantanément, sans re-télécharger (télés LG)
+  const src = useLocalCopy(remote, m.kind === 'video' && loop)
   const v = useRef<HTMLVideoElement>(null)
   const offRef = useRef(offset); offRef.current = offset
   useEffect(() => {
@@ -128,6 +130,19 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       </div>
     </div>
   )
+}
+
+const copies: Record<string, Promise<string>> = {}
+function useLocalCopy(url: string | undefined, on: boolean) {
+  const [local, setLocal] = useState<string | undefined>(() => (on ? undefined : url))
+  useEffect(() => {
+    if (!url || !on || url.startsWith('blob:')) { setLocal(url); return }
+    let live = true
+    copies[url] ||= fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() }).then(b => URL.createObjectURL(b))
+    copies[url].then(u => { if (live) setLocal(u) }, () => { delete copies[url]; if (live) setLocal(url) })
+    return () => { live = false }
+  }, [url, on])
+  return local
 }
 
 /** État de lecture, remonté à l'admin par la télé (diagnostic à distance). */
