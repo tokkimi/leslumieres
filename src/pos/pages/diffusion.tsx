@@ -66,7 +66,8 @@ function App() {
     </div>
   )
   const r = sc.rotate || 0, side = r === 90 || r === 270
-  const stage: React.CSSProperties = { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
+  // sans rotation : la scène colle aux bords de la fenêtre (rien ne bouge si la barre du navigateur de la télé apparaît)
+  const stage: React.CSSProperties = r === 0 ? { left: 0, top: 0, right: 0, bottom: 0, transform: 'none' } : { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
   return (
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>

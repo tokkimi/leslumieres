@@ -78,14 +78,13 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
     }
     go()
     // surveillance : si la vidéo s'arrête ou ne démarre pas, on la relance (puis on la recharge)
-    let last = -1, stuck = 0
+    // surveillance douce : on relance seulement une vidéo en pause ; on ne recharge qu'en cas d'erreur réelle
     const iv = setInterval(() => {
       if (el.ended) return
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
-      if (el.paused || el.currentTime === last) { stuck++; if (stuck === 3) { el.load(); stuck = 0 } go() } else stuck = 0
-      last = el.currentTime
+      if (el.paused) go()
       diag(`${el.paused ? 'pause' : 'lit'} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
-    }, 1500)
+    }, 2000)
     el.addEventListener('loadedmetadata', go)
     return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
