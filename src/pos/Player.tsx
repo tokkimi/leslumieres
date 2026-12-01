@@ -56,7 +56,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
     // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
-    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
@@ -69,7 +69,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   )
 }
 
-function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+function Layer({ m, src, item, role, elapsed, sync, loop, offset = 0, screen, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   const v = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const el = v.current; if (!el) return
@@ -77,9 +77,11 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
     el.muted = true; el.defaultMuted = true; el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '')
     if (role !== 'cur') { if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } } return }
     const start = performance.now() - elapsed
-    const want = () => ((performance.now() - start) / 1000) % (el.duration || Infinity)
+    // vidéo seule en boucle + synchro : la position vient directement de l'horloge commune → tous les écrans restent calés, boucle après boucle
+    const want = () => loop && sync && el.duration ? ((Date.now() + offset) / 1000) % el.duration : ((performance.now() - start) / 1000) % (el.duration || Infinity)
+    const drift = () => { const d = Math.abs(el.currentTime - want()); return Math.min(d, (el.duration || Infinity) - d) }
     const go = () => {
-      if (sync && Number.isFinite(el.duration) && Math.abs(el.currentTime - want()) > 0.8) { try { el.currentTime = want() } catch { /* */ } }
+      if (sync && Number.isFinite(el.duration) && drift() > 0.8) { try { el.currentTime = want() } catch { /* */ } }
       const p = el.play(); if (p) p.then(() => diag('lecture'), e => diag('bloquée: ' + (e?.name || e)))
     }
     go()
@@ -89,6 +91,7 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
       if (el.ended) return
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
       if (el.paused) go()
+      else if (loop && sync && el.readyState >= 3 && drift() > 0.25) { try { el.currentTime = want() } catch { /* */ } }
       diag(`${el.paused ? 'pause' : 'lit'} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
