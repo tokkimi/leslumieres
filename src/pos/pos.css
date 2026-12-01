@@ -292,3 +292,15 @@ html.pos-html body { overflow-x: hidden; }
 }
 a.p-btn { color: var(--p-txt); text-decoration: none; }
 .tbl td.mono { white-space: nowrap; }
+@media (max-width: 700px) {
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { padding: 14px; }
+  .kpi b { font-size: 21px; }
+  .adm__h h1 { font-size: 24px; }
+  .g2 { grid-template-columns: 1fr; }
+  .kds__top { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
+  .kds__top .kds__stat:not(:last-of-type), .kds__top .p-btn { display: none; }
+  .kds__top .kds__stat:last-of-type { margin-left: auto; }
+  .kds__cols { grid-template-columns: repeat(3, 88vw); overflow-x: auto; scroll-snap-type: x mandatory; }
+  .kds__col { scroll-snap-align: start; }
+}
