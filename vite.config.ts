@@ -10,5 +10,10 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   // site + écrans TV du comptoir (ecran.html?n=1..3) + aperçu des 3 écrans (ecrans.html)
   // Les écrans TV ne sont pas publiés sur le site : on les construit seulement en local (TV=1) pour exporter les vidéos.
-  build: { rollupOptions: { input: process.env.TV ? { main: path.resolve(__dirname, 'index.html'), ecran: path.resolve(__dirname, 'ecran.html'), ecrans: path.resolve(__dirname, 'ecrans.html') } : { main: path.resolve(__dirname, 'index.html') } } },
+  // + caisse : commande à table (QR), cuisine, retrait, admin, lecteur des écrans
+  build: { rollupOptions: { input: {
+    main: path.resolve(__dirname, 'index.html'),
+    ...Object.fromEntries(['commande', 'cuisine', 'retrait', 'admin', 'diffusion'].map(p => [p, path.resolve(__dirname, p + '.html')])),
+    ...(process.env.TV ? { ecran: path.resolve(__dirname, 'ecran.html'), ecrans: path.resolve(__dirname, 'ecrans.html') } : {}),
+  } } },
 })

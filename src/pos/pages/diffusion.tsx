@@ -1,0 +1,79 @@
+/* Page à ouvrir sur chaque télé : diffusion.html?e=<id de l'écran>. Tout se pilote depuis l'admin. */
+import { StrictMode, useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { LOGO, store } from '@/lib/menu'
+import { useLive } from '../hooks'
+import { keepAwake } from '../orders'
+import { Player } from '../Player'
+import { list, patch } from '../store'
+import '../pos.css'
+
+const q = new URLSearchParams(location.search)
+const loadedAt = Date.now()
+
+/** Décalage entre l'horloge de la télé et celle du serveur (pour que les écrans synchronisés tombent pile ensemble). */
+async function clockOffset() {
+  const samples: number[] = []
+  for (let i = 0; i < 3; i++) {
+    try {
+      const t0 = Date.now(); const r = await fetch('/site.webmanifest?clock=' + t0, { method: 'HEAD', cache: 'no-store' }); const t1 = Date.now()
+      const d = r.headers.get('date'); if (d) samples.push(Date.parse(d) + 500 - (t0 + t1) / 2)
+    } catch { /* */ }
+  }
+  if (!samples.length) return 0
+  samples.sort((a, b) => a - b); const o = samples[Math.floor(samples.length / 2)]
+  return Math.abs(o) < 1500 ? 0 : o // à la seconde près : on ne corrige que les vrais écarts
+}
+
+function App() {
+  const [id, setId] = useState<string | null>(() => q.get('e') || store.get<string | null>('pos_screen', null))
+  const screens = useLive('screens')
+  const playlists = useLive('playlists')
+  const media = useLive('media')
+  const [offset, setOffset] = useState(0)
+  const [ident, setIdent] = useState(false)
+  const [hint, setHint] = useState(true)
+  const lastCmd = useRef(loadedAt)
+  const sc = screens.rows.find(s => s.id === id)
+  const pl = playlists.rows.find(p => p.id === sc?.playlist_id) || null
+
+  useEffect(() => { keepAwake(); clockOffset().then(setOffset); const t = setTimeout(() => setHint(false), 8000); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (id) store.set('pos_screen', id) }, [id])
+  // signal de présence pour l'admin (en ligne / hors ligne)
+  useEffect(() => {
+    if (!id) return
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now() }) }).catch(() => {})
+    beat(); const i = setInterval(beat, 45000); return () => clearInterval(i)
+  }, [id])
+  // commandes envoyées depuis l'admin
+  useEffect(() => {
+    const c = sc?.command
+    if (!c || c.at <= lastCmd.current) return
+    lastCmd.current = c.at
+    if (c.kind === 'reload') location.reload()
+    if (c.kind === 'identify') { setIdent(true); setTimeout(() => setIdent(false), 10000) }
+  }, [sc?.command])
+
+  if (!screens.ready) return <div className="dif" />
+  if (!sc) return (
+    <div className="pos" style={{ display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 18, padding: 24, textAlign: 'center' }}>
+      <img src={LOGO} alt="" style={{ height: 100 }} />
+      <p className="p-eyebrow">Quel écran est-ce ?</p>
+      {screens.rows.length ? <div style={{ display: 'grid', gap: 10, minWidth: 280 }}>{screens.rows.map(s => <button key={s.id} className="p-btn" onClick={() => setId(s.id)}>{s.name}</button>)}</div>
+        : <p style={{ color: 'var(--p-mut)', maxWidth: 380 }}>Aucun écran déclaré. Ajoutez-le dans l'admin (onglet Écrans), puis ouvrez son lien sur la télé.</p>}
+    </div>
+  )
+  const r = sc.rotate || 0, side = r === 90 || r === 270
+  const stage: React.CSSProperties = { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
+  return (
+    <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
+      <div className="dif__stage" style={stage}>
+        <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} />
+        {ident && <div className="dif__id"><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
+      </div>
+      {hint && <div className="dif__hint">Touchez l'écran pour passer en plein écran</div>}
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

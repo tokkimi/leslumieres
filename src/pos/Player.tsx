@@ -1,0 +1,85 @@
+/* Lecteur d'écran : double tampon (le visuel suivant est déjà chargé, caché), transitions sans coupure,
+   boucle calée sur l'horloge → plusieurs écrans en mode synchro changent au même moment. */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { mediaSrc } from './store'
+import { activeNow, position } from './signage'
+import type { Media, PlayItem, Playlist } from './types'
+
+type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean }
+
+export function Player({ playlist, media, sync, offset = 0, preview }: Props) {
+  const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
+  const [srcs, setSrcs] = useState<Record<string, string>>({})
+  useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
+  const [now, setNow] = useState(Date.now() + offset)
+  useEffect(() => { const i = setInterval(() => setNow(Date.now() + offset), 120); return () => clearInterval(i) }, [offset])
+  const base = useRef(sync ? 0 : Date.now() + offset)
+  useEffect(() => { base.current = sync ? 0 : Date.now() + offset }, [sync, offset, playlist?.id])
+
+  // éléments programmés maintenant (re-filtré chaque minute)
+  const minute = Math.floor(now / 60000)
+  const items = useMemo(() => (playlist?.items || []).filter(i => byId[i.media_id] && activeNow(i, new Date(minute * 60000))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playlist, byId, minute])
+
+  const pos = position(items, byId, now, base.current)
+  const prevRef = useRef<{ key: string; idx: number; until: number } | null>(null)
+  const curRef = useRef<{ key: string; idx: number } | null>(null)
+  const enter = useRef<Record<string, number>>({})
+
+  if (!pos || !items.length) return <Idle />
+  const solo = items.length === 1
+  const curKey = solo ? 'solo' : `${pos.cycle}-${pos.index}`
+  const it = items[pos.index]
+  if (curRef.current?.key !== curKey) {
+    if (curRef.current && !solo) prevRef.current = { ...curRef.current, until: now + it.transition_ms }
+    curRef.current = { key: curKey, idx: pos.index }
+    enter.current[curKey] = pos.elapsed
+  }
+  const prev = prevRef.current && prevRef.current.until > now && items[prevRef.current.idx] ? prevRef.current : null
+  const nIdx = (pos.index + 1) % items.length
+  const nextKey = solo ? null : `${pos.index + 1 >= items.length ? pos.cycle + 1 : pos.cycle}-${nIdx}`
+
+  const layer = (key: string, idx: number, role: 'cur' | 'prev' | 'next') => {
+    const item = items[idx], m = byId[item.media_id]
+    const t = it.transition, ms = it.transition_ms
+    const anim = t === 'aucune' || solo ? undefined
+      : role === 'cur' ? `sg-in-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-Math.min(enter.current[key] ?? 0, ms)}ms both`
+      : role === 'prev' ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-(ms - (prev!.until - now))}ms both` : undefined
+    return <Layer key={key} m={m} src={srcs[m.id]} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+  }
+  return (
+    <div className={`sg${preview ? ' sg--preview' : ''}`}>
+      {nextKey && nextKey !== curKey && layer(nextKey, nIdx, 'next')}
+      {prev && prev.key !== curKey && layer(prev.key, prev.idx, 'prev')}
+      {layer(curKey, pos.index, 'cur')}
+      {it.transition === 'lumiere' && !solo && pos.elapsed < it.transition_ms && <div className="sg-flash" style={{ animationDuration: it.transition_ms + 'ms', animationDelay: -pos.elapsed + 'ms' }} />}
+    </div>
+  )
+}
+
+function Layer({ m, src, item, role, elapsed, sync, loop, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; style: React.CSSProperties }) {
+  const v = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const el = v.current; if (!el) return
+    if (role === 'cur') {
+      const want = (elapsed / 1000) % (el.duration || Infinity)
+      if (sync && Number.isFinite(want) && Math.abs(el.currentTime - want) > 0.6) el.currentTime = want
+      el.play().catch(() => {})
+    } else if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, src])
+  const fit = { objectFit: item.fit } as React.CSSProperties
+  return (
+    <div className={`sg-l sg-l--${role}`} style={style}>
+      {item.fit === 'contain' && m.kind === 'image' && src && <img className="sg-bg" src={src} alt="" />}
+      {src && (m.kind === 'video'
+        ? <video ref={v} src={src} muted playsInline preload="auto" loop={loop || (m.duration || 0) < item.duration} style={fit} autoPlay={role === 'cur'} />
+        : <img src={src} alt="" style={fit} decoding="async" />)}
+    </div>
+  )
+}
+
+export function Idle() {
+  return <div className="sg sg--idle"><img src="/assets/img/logo/les-lumieres.svg" alt="Les Lumières" /></div>
+}
