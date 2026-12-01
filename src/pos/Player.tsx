@@ -5,6 +5,8 @@ import { mediaSrc } from './store'
 import { activeNow, position } from './signage'
 import type { Media, PlayItem, Playlist } from './types'
 
+const SLIDE = new Set(['glisse-gauche', 'glisse-droite', 'glisse-haut'])
+
 type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical' }
 
 export function Player({ playlist, media, sync, offset = 0, preview, orientation }: Props) {
@@ -45,8 +47,11 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
     const t = it.transition, ms = it.transition_ms
     const anim = t === 'aucune' || solo ? undefined
       : role === 'cur' ? `sg-in-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-Math.min(enter.current[key] ?? 0, ms)}ms both`
-      : role === 'prev' ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-(ms - (prev!.until - now))}ms both` : undefined
-    return <Layer key={key} m={m} src={srcs[m.id]} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+      // l'ancien visuel reste affiché sous le nouveau (fondu, zoom, flou…) : jamais de passage par le noir
+      : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
+    // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
+    const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   return (
     <div className={`sg${preview ? ' sg--preview' : ''}`}>

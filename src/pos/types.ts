@@ -67,6 +67,7 @@ export type Screen = {
   playlist_id: string | null
   sync: boolean                // tous les écrans synchronisés changent de visuel ensemble
   last_seen?: number
+  device?: string               // appareil qui affiche l'écran (diagnostic)
   command?: { kind: 'reload' | 'identify'; at: number }
   created_at: number
 }

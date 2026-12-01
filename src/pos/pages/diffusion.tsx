@@ -9,7 +9,6 @@ import { list, patch } from '../store'
 import '../pos.css'
 
 const q = new URLSearchParams(location.search)
-const loadedAt = Date.now()
 
 /** Décalage entre l'horloge de la télé et celle du serveur (pour que les écrans synchronisés tombent pile ensemble). */
 async function clockOffset() {
@@ -33,7 +32,7 @@ function App() {
   const [offset, setOffset] = useState(0)
   const [ident, setIdent] = useState(false)
   const [hint, setHint] = useState(true)
-  const lastCmd = useRef(loadedAt)
+  const lastCmd = useRef<number | null>(null)
   const sc = screens.rows.find(s => s.id === id)
   const pl = playlists.rows.find(p => p.id === sc?.playlist_id) || null
 
@@ -42,12 +41,15 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now() }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)}` }) }).catch(() => {})
     beat(); const i = setInterval(beat, 45000); return () => clearInterval(i)
   }, [id])
   // commandes envoyées depuis l'admin
   useEffect(() => {
     const c = sc?.command
+    // un ordre déjà présent à l'ouverture est ignoré (sinon une télé à l'heure décalée rechargerait en boucle)
+    if (!sc) return
+    if (lastCmd.current === null) { lastCmd.current = c?.at ?? 0; return }
     if (!c || c.at <= lastCmd.current) return
     lastCmd.current = c.at
     if (c.kind === 'reload') location.reload()
