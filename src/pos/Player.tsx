@@ -89,19 +89,40 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // écart signé (+ = en avance), ramené dans la boucle
     const ahead = () => { const D = el.duration || 0; let d = el.currentTime - want(); if (D) { if (d > D / 2) d -= D; if (d < -D / 2) d += D } return d }
     let lastSeek = 0, rateOk = true, slowTicks = 0, lastD = 0
+    // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
+    // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
+    const wall = loop && sync
+    let aligning = false, lastAlign = -1e9, lat = 0.08, checkLat = false
+    const align = () => {
+      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 15000) return false
+      aligning = true; lastAlign = performance.now()
+      let tgt = Math.ceil(want() + 1); if (tgt > D - 1) tgt = 0
+      el.pause(); el.playbackRate = 1; try { el.currentTime = tgt } catch { /* */ }
+      const wait = ((((tgt - want()) % D) + D) % D) - lat
+      setTimeout(() => { aligning = false; checkLat = true; const p = el.play(); if (p) p.catch(() => {}) }, Math.max(0, wait * 1000))
+      return true
+    }
     const seek = () => { if (performance.now() - lastSeek < 10000) return; lastSeek = performance.now(); try { el.currentTime = want() } catch { /* */ } }
     const go = () => {
-      if (sync && Number.isFinite(el.duration) && drift() > 1.5) seek()
+      if (aligning) return
+      if (wall && Number.isFinite(el.duration) && drift() > 0.15 && align()) return
+      if (!wall && sync && Number.isFinite(el.duration) && drift() > 1.5) seek()
       const p = el.play(); if (p) p.then(() => diag('lecture'), e => diag('bloquée: ' + (e?.name || e)))
     }
     go()
     // surveillance : si la vidéo s'arrête ou ne démarre pas, on la relance (puis on la recharge)
     // surveillance douce : on relance seulement une vidéo en pause ; on ne recharge qu'en cas d'erreur réelle
     const iv = setInterval(() => {
-      if (el.ended) { if (loop) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } return }
+      if (aligning) return
+      if (el.ended) { if (loop) { if (!(wall && align())) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } } return }
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
       if (el.paused) go()
-      else if (loop && sync && el.readyState >= 3) {
+      else if (wall && el.readyState >= 3) {
+        const d = ahead()
+        if (checkLat) { checkLat = false; if (Math.abs(d) < 1) lat = Math.min(1, Math.max(0, lat - d)) } // apprend le temps de démarrage de cette télé
+        if (Math.abs(d) > 0.15) align()
+      }
+      else if (!wall && loop && el.readyState >= 3) {
         // recalage en douceur : on ralentit ou accélère de 5 % au lieu de sauter (les sauts font « accélérer » l'animation sur les télés)
         const d = ahead()
         if (Math.abs(d) > 2 || (!rateOk && Math.abs(d) > 0.3)) { el.playbackRate = 1; seek() }
@@ -114,11 +135,11 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
           lastD = d
         }
       }
-      diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s vitesse=${el.playbackRate}` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
+      diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s démarrage=${lat.toFixed(2)}s` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
     // certaines télés (LG) ne rebouclent pas toutes seules : on relance nous-mêmes à la fin
-    const onEnd = () => { if (!loop) return; try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() }
+    const onEnd = () => { if (!loop) return; if (wall && align()) return; try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() }
     el.addEventListener('ended', onEnd)
     return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go); el.removeEventListener('ended', onEnd) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
