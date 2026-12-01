@@ -41,7 +41,7 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
     beat(); const first = setTimeout(beat, 12000); const i = setInterval(beat, 45000); return () => { clearInterval(i); clearTimeout(first) }
   }, [id])
   // commandes envoyées depuis l'admin
