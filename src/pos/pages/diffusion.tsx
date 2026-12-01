@@ -68,7 +68,7 @@ function App() {
   return (
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>
-        <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} />
+        <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} />
         {ident && <div className="dif__id"><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
       {hint && <div className="dif__hint">Touchez l'écran pour passer en plein écran</div>}

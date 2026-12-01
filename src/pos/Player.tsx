@@ -5,9 +5,9 @@ import { mediaSrc } from './store'
 import { activeNow, position } from './signage'
 import type { Media, PlayItem, Playlist } from './types'
 
-type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean }
+type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical' }
 
-export function Player({ playlist, media, sync, offset = 0, preview }: Props) {
+export function Player({ playlist, media, sync, offset = 0, preview, orientation }: Props) {
   const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
   const [srcs, setSrcs] = useState<Record<string, string>>({})
   useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
@@ -46,7 +46,7 @@ export function Player({ playlist, media, sync, offset = 0, preview }: Props) {
     const anim = t === 'aucune' || solo ? undefined
       : role === 'cur' ? `sg-in-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-Math.min(enter.current[key] ?? 0, ms)}ms both`
       : role === 'prev' ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-(ms - (prev!.until - now))}ms both` : undefined
-    return <Layer key={key} m={m} src={srcs[m.id]} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={srcs[m.id]} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   return (
     <div className={`sg${preview ? ' sg--preview' : ''}`}>
@@ -58,7 +58,7 @@ export function Player({ playlist, media, sync, offset = 0, preview }: Props) {
   )
 }
 
-function Layer({ m, src, item, role, elapsed, sync, loop, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; style: React.CSSProperties }) {
+function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   const v = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const el = v.current; if (!el) return
@@ -69,10 +69,13 @@ function Layer({ m, src, item, role, elapsed, sync, loop, style }: { m: Media; s
     } else if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, src])
-  const fit = { objectFit: item.fit } as React.CSSProperties
+  // visuel portrait sur écran paysage (ou l'inverse) : on le montre en entier sur fond flouté plutôt que de le recadrer
+  const mismatch = !!screen && !!m.orientation && m.orientation !== 'carre' && m.orientation !== screen
+  const mode = mismatch ? 'contain' : item.fit
+  const fit = { objectFit: mode } as React.CSSProperties
   return (
     <div className={`sg-l sg-l--${role}`} style={style}>
-      {item.fit === 'contain' && m.kind === 'image' && src && <img className="sg-bg" src={src} alt="" />}
+      {mode === 'contain' && src && (m.kind === 'image' ? <img className="sg-bg" src={src} alt="" /> : <div className="sg-bg sg-bg--v" />)}
       {src && (m.kind === 'video'
         ? <video ref={v} src={src} muted playsInline preload="auto" loop={loop || (m.duration || 0) < item.duration} style={fit} autoPlay={role === 'cur'} />
         : <img src={src} alt="" style={fit} decoding="async" />)}

@@ -250,7 +250,7 @@ function Screens({ toast, go }: { toast: (m: string) => void; go: (t: Tab) => vo
         const url = `${origin}/diffusion.html?e=${sc.id}`
         return <article key={sc.id} className="p-card scr__card">
           <div className="scr__row"><b style={{ flex: 1, fontSize: 16, textTransform: 'uppercase', letterSpacing: '.06em' }}>{sc.name}</b><span className="online" style={{ color: on ? 'var(--p-ok)' : 'var(--p-mut)' }}><i className="p-dot" />{on ? 'En ligne' : sc.last_seen ? 'Hors ligne' : 'Jamais connecté'}</span></div>
-          <div className={`scr__view${sc.orientation === 'vertical' ? ' v' : ''}`}><Player playlist={pl} media={media.rows} sync={sc.sync} preview /></div>
+          <div className={`scr__view${sc.orientation === 'vertical' ? ' v' : ''}`}><Player playlist={pl} media={media.rows} sync={sc.sync} orientation={sc.orientation} preview /></div>
           <div className="scr__row" style={{ fontSize: 12.5, color: 'var(--p-mut)' }}>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'}{sc.rotate ? ` · rotation ${sc.rotate}°` : ''} · {pl ? pl.name : 'aucune playlist'} · {sc.sync ? 'synchronisé' : 'indépendant'}</div>
           <div className="scr__row"><QrImg url={url} className="" /></div>
           <input readOnly value={url} onFocus={e => e.target.select()} style={{ fontSize: 12, padding: '8px 10px' }} />
@@ -353,12 +353,12 @@ function PlaylistEditor({ pl, media, used, onBack, toast }: { pl: Playlist; medi
             <div className="th"><Thumb m={m} /></div>
             <div style={{ minWidth: 0 }}>
               <b style={{ fontSize: 13 }}>{m?.name || 'Média supprimé'}</b> <small style={{ color: 'var(--p-mut)' }}>{m?.kind === 'video' ? `vidéo ${m.duration ? fmtDur(m.duration) : ''}` : 'image'}{m?.orientation ? ' · ' + m.orientation : ''}</small>
-              {m?.orientation && m.orientation !== 'carre' && m.orientation !== orient && <small style={{ display: 'block', color: 'var(--p-warn)' }}>⚠ format {m.orientation} sur un écran {orient}</small>}
+              {m?.orientation && m.orientation !== 'carre' && m.orientation !== orient && <small style={{ display: 'block', color: 'var(--p-warn)' }}>Format {m.orientation} sur un écran {orient} : affiché en entier sur fond flouté</small>}
               <div className="pl-fields">
                 <label>Durée (s){m?.kind === 'video' ? ' · 0 = vidéo entière' : ''}<input type="number" min={0} step={0.5} value={it.duration} onChange={e => setIt(i, { duration: Math.max(0, +e.target.value) })} /></label>
                 <label>Transition d'entrée<select value={it.transition} onChange={e => setIt(i, { transition: e.target.value as PlayItem['transition'] })}>{TRANSITIONS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
                 <label>Durée transition<select value={it.transition_ms} onChange={e => setIt(i, { transition_ms: +e.target.value })}>{[300, 600, 900, 1200, 1800, 2500].map(v => <option key={v} value={v}>{v / 1000} s</option>)}</select></label>
-                <label>Cadrage<select value={it.fit} onChange={e => setIt(i, { fit: e.target.value as 'cover' | 'contain' })}><option value="cover">Remplir l'écran</option><option value="contain">Image entière</option></select></label>
+                <label>Cadrage<select value={it.fit} onChange={e => setIt(i, { fit: e.target.value as 'cover' | 'contain' })}><option value="cover">Plein écran (bords coupés si besoin)</option><option value="contain">Visuel entier (fond flouté)</option></select></label>
                 <label>De<input type="time" value={it.from || ''} onChange={e => setIt(i, { from: e.target.value || undefined })} /></label>
                 <label>À<input type="time" value={it.to || ''} onChange={e => setIt(i, { to: e.target.value || undefined })} /></label>
               </div>
@@ -379,7 +379,7 @@ function PlaylistEditor({ pl, media, used, onBack, toast }: { pl: Playlist; medi
         <div className="p-card panel" style={{ marginBottom: 0 }}>
           <h2>Aperçu en direct</h2>
           <div className="chips" style={{ marginBottom: 12 }}>{(['horizontal', 'vertical'] as const).map(o => <button key={o} className="chip" aria-pressed={orient === o} onClick={() => setOrient(o)}>{o === 'horizontal' ? 'Paysage' : 'Portrait'}</button>)}</div>
-          <div className={`scr__view${orient === 'vertical' ? ' v' : ''}`}><Player playlist={p} media={media} sync={false} preview /></div>
+          <div className={`scr__view${orient === 'vertical' ? ' v' : ''}`}><Player playlist={p} media={media} sync={false} orientation={orient} preview /></div>
           <p style={{ fontSize: 12, color: 'var(--p-mut)', margin: '10px 0 0' }}>L'aperçu montre les modifications avant enregistrement. Les visuels hors de leur créneau horaire n'apparaissent pas.</p>
         </div>
       </aside>

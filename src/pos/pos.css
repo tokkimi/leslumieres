@@ -310,3 +310,4 @@ a.p-btn { color: var(--p-txt); text-decoration: none; }
   .pos input, .pos select, .pos textarea { font-size: 16px !important; }
 }
 html.pos-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+.sg-l .sg-bg--v { position: absolute; inset: 0; filter: none; transform: none; background: radial-gradient(ellipse at 50% 40%, #2a1d10, #050404 75%); }
