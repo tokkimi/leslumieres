@@ -83,8 +83,12 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // vidéo seule en boucle + synchro : la position vient directement de l'horloge commune → tous les écrans restent calés, boucle après boucle
     const want = () => loop && sync && el.duration ? ((Date.now() + offset) / 1000) % el.duration : ((performance.now() - start) / 1000) % (el.duration || Infinity)
     const drift = () => { const d = Math.abs(el.currentTime - want()); return Math.min(d, (el.duration || Infinity) - d) }
+    // écart signé (+ = en avance), ramené dans la boucle
+    const ahead = () => { const D = el.duration || 0; let d = el.currentTime - want(); if (D) { if (d > D / 2) d -= D; if (d < -D / 2) d += D } return d }
+    let lastSeek = 0
+    const seek = () => { if (performance.now() - lastSeek < 10000) return; lastSeek = performance.now(); try { el.currentTime = want() } catch { /* */ } }
     const go = () => {
-      if (sync && Number.isFinite(el.duration) && drift() > 0.8) { try { el.currentTime = want() } catch { /* */ } }
+      if (sync && Number.isFinite(el.duration) && drift() > 1.5) seek()
       const p = el.play(); if (p) p.then(() => diag('lecture'), e => diag('bloquée: ' + (e?.name || e)))
     }
     go()
@@ -94,7 +98,12 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       if (el.ended) return
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
       if (el.paused) go()
-      else if (loop && sync && el.readyState >= 3 && drift() > 0.25) { try { el.currentTime = want() } catch { /* */ } }
+      else if (loop && sync && el.readyState >= 3) {
+        // recalage en douceur : on ralentit ou accélère de 5 % au lieu de sauter (les sauts font « accélérer » l'animation sur les télés)
+        const d = ahead()
+        if (Math.abs(d) > 2) { el.playbackRate = 1; seek() }
+        else el.playbackRate = Math.abs(d) < 0.08 ? 1 : d > 0 ? 0.95 : 1.05
+      }
       diag(`${el.paused ? 'pause' : 'lit'} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
