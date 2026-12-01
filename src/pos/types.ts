@@ -45,6 +45,7 @@ export type Media = {
   orientation?: 'horizontal' | 'vertical' | 'carre'
   duration?: number      // durée naturelle d'une vidéo (s)
   builtin?: boolean      // visuel fourni avec le site
+  url_r270?: string      // copie déjà tournée d'un quart de tour (télés LG accrochées debout : la vidéo n'a rien à pivoter)
   created_at: number
 }
 export type PlayItem = {

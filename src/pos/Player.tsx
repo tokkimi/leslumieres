@@ -12,9 +12,9 @@ export const SIMPLE = q === '1' || (q !== '0' && typeof navigator !== 'undefined
 
 const SLIDE = new Set(['glisse-gauche', 'glisse-droite', 'glisse-haut'])
 
-type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical' }
+type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical'; turn?: number }
 
-export function Player({ playlist, media, sync, offset = 0, preview, orientation }: Props) {
+export function Player({ playlist, media, sync, offset = 0, preview, orientation, turn }: Props) {
   const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
   const [srcs, setSrcs] = useState<Record<string, string>>({})
   useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
@@ -56,7 +56,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
     // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
-    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
@@ -69,7 +69,10 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   )
 }
 
-function Layer({ m, src, item, role, elapsed, sync, loop, offset = 0, screen, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+  // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
+  const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
+  const src = pre && src0 ? m.url_r270 : src0
   const v = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const el = v.current; if (!el) return
@@ -99,15 +102,17 @@ function Layer({ m, src, item, role, elapsed, sync, loop, offset = 0, screen, st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, src])
   // visuel portrait sur écran paysage (ou l'inverse) : on le montre en entier sur fond flouté plutôt que de le recadrer
-  const mismatch = !!screen && !!m.orientation && m.orientation !== 'carre' && m.orientation !== screen
+  const mismatch = !pre && !!screen && !!m.orientation && m.orientation !== 'carre' && m.orientation !== screen
   const mode = mismatch ? 'contain' : item.fit
   const fit = { objectFit: mode } as React.CSSProperties
   return (
     <div className={`sg-l sg-l--${role}`} style={style}>
+      <div className="sg-in" style={turn && !pre ? { position: 'absolute', left: '50%', top: '50%', width: '100vh', height: '100vw', transform: `translate(-50%, -50%) rotate(${turn}deg)` } : { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
       {mode === 'contain' && src && (m.kind === 'image' ? <img className="sg-bg" src={src} alt="" /> : <div className="sg-bg sg-bg--v" />)}
       {src && (m.kind === 'video'
         ? <video ref={v} src={src} muted playsInline preload="auto" loop={loop || (m.duration || 0) < item.duration} style={fit} autoPlay={role === 'cur'} />
         : <img src={src} alt="" style={fit} decoding="async" />)}
+      </div>
     </div>
   )
 }

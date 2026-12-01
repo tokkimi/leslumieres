@@ -75,12 +75,13 @@ function App() {
   const auto = !sc.rotate && sc.orientation === 'vertical' && innerWidth > innerHeight
   const r = auto ? 270 : sc.rotate || 0, side = r === 90 || r === 270
   // sans rotation : la scène colle aux bords de la fenêtre (rien ne bouge si la barre du navigateur de la télé apparaît)
-  const stage: React.CSSProperties = r === 0 ? { left: 0, top: 0, right: 0, bottom: 0, transform: 'none' } : { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
+  const turn = SIMPLE && r !== 0 ? r : undefined // télé LG : on ne pivote pas la scène (la vidéo y deviendrait invisible), chaque visuel s'en charge
+  const stage: React.CSSProperties = r === 0 || turn ? { left: 0, top: 0, right: 0, bottom: 0, transform: 'none' } : { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
   return (
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>
-        <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} />
-        {ident && <div className="dif__id"><span style={{ position: 'absolute', top: '3vmin', left: 0, right: 0, color: 'var(--p-or)', fontSize: '5vmin' }}>▲ HAUT ▲</span><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
+        <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} turn={turn} />
+        {ident && <div className="dif__id" style={turn ? { left: '50%', top: '50%', right: 'auto', bottom: 'auto', width: '100vh', height: '100vw', transform: `translate(-50%, -50%) rotate(${turn}deg)` } : undefined}><span style={{ position: 'absolute', top: '3vmin', left: 0, right: 0, color: 'var(--p-or)', fontSize: '5vmin' }}>▲ HAUT ▲</span><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
       {hint && !SIMPLE && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
     </div>
