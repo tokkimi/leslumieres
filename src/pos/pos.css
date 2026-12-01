@@ -305,3 +305,8 @@ a.p-btn { color: var(--p-txt); text-decoration: none; }
   .kds__cols { grid-template-columns: repeat(3, 88vw); overflow-x: auto; scroll-snap-type: x mandatory; }
   .kds__col { scroll-snap-align: start; }
 }
+/* iPhone : un champ en dessous de 16 px fait zoomer la page quand on touche dedans */
+@media (hover: none), (max-width: 900px) {
+  .pos input, .pos select, .pos textarea { font-size: 16px !important; }
+}
+html.pos-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
