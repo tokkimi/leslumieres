@@ -256,6 +256,7 @@ function Screens({ toast, go }: { toast: (m: string) => void; go: (t: Tab) => vo
           <input readOnly value={url} onFocus={e => e.target.select()} style={{ fontSize: 12, padding: '8px 10px' }} />
           <div className="scr__row">
             <button className="p-btn p-btn--sm" onClick={() => setEdit(sc)}>Modifier</button>
+            <button className="p-btn p-btn--sm p-btn--gold" onClick={() => { const v = sc.orientation === 'vertical'; const next = (v ? (sc.rotate === 90 ? 0 : 90) : (sc.rotate === 180 ? 0 : 180)) as Screen['rotate']; patch('screens', sc.id, { rotate: next }); toast('Image retournée sur « ' + sc.name + ' »') }}>↻ Retourner l'image</button>
             <button className="p-btn p-btn--sm p-btn--ghost" onClick={() => cmd(sc, 'identify')}>Identifier</button>
             <button className="p-btn p-btn--sm p-btn--ghost" onClick={() => cmd(sc, 'reload')}>Recharger</button>
             <a className="p-btn p-btn--sm p-btn--ghost" href={url} target="_blank" rel="noreferrer">Ouvrir</a>
