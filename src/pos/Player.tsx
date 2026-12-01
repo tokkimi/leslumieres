@@ -5,6 +5,11 @@ import { mediaSrc } from './store'
 import { activeNow, position } from './signage'
 import type { Media, PlayItem, Playlist } from './types'
 
+/* Télés connectées (LG webOS, Samsung Tizen…) : la vidéo est dessinée sur une couche matérielle à part ;
+   la moindre transparence ou superposition la rend noire. On passe en lecture simple : un seul visuel à la fois, coupe franche. */
+const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('simple') : null
+export const SIMPLE = q === '1' || (q !== '0' && typeof navigator !== 'undefined' && /SmartTV|Web0S|webOS|NetCast|Tizen|HbbTV|BRAVIA|VIDAA|Hisense|NETTV/i.test(navigator.userAgent))
+
 const SLIDE = new Set(['glisse-gauche', 'glisse-droite', 'glisse-haut'])
 
 type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical' }
@@ -45,7 +50,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   const layer = (key: string, idx: number, role: 'cur' | 'prev' | 'next') => {
     const item = items[idx], m = byId[item.media_id]
     const t = it.transition, ms = it.transition_ms
-    const anim = t === 'aucune' || solo ? undefined
+    const anim = t === 'aucune' || solo || (SIMPLE && !preview) ? undefined
       : role === 'cur' ? `sg-in-${t} ${ms}ms cubic-bezier(.4,0,.2,1) ${-Math.min(enter.current[key] ?? 0, ms)}ms both`
       // l'ancien visuel reste affiché sous le nouveau (fondu, zoom, flou…) : jamais de passage par le noir
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
@@ -53,6 +58,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
     return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} screen={orientation} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
+  if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
     <div className={`sg${preview ? ' sg--preview' : ''}`}>
       {nextKey && nextKey !== curKey && layer(nextKey, nIdx, 'next')}

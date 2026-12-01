@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { LOGO, store } from '@/lib/menu'
 import { useLive } from '../hooks'
 import { keepAwake } from '../orders'
-import { DIAG, Player } from '../Player'
+import { DIAG, Player, SIMPLE } from '../Player'
 import { list, patch } from '../store'
 import '../pos.css'
 
@@ -41,7 +41,7 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · vidéo : ${DIAG.msg || '—'}` }) }).catch(() => {})
     beat(); const first = setTimeout(beat, 12000); const i = setInterval(beat, 45000); return () => { clearInterval(i); clearTimeout(first) }
   }, [id])
   // commandes envoyées depuis l'admin
@@ -74,7 +74,7 @@ function App() {
         <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} />
         {ident && <div className="dif__id"><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
-      {hint && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
+      {hint && !SIMPLE && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
     </div>
   )
 }

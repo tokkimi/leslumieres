@@ -320,3 +320,5 @@ html.pos-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-ac
 
 /* pas de marge blanche du navigateur autour des pages de la caisse */
 html.pos-html, html.pos-html body { margin: 0; padding: 0; background: #0b0a09; }
+/* lecture simple pour télés : aucune couche de composition autour de la vidéo */
+.sg--simple .sg-l { will-change: auto; animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
