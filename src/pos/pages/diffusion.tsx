@@ -53,7 +53,7 @@ function App() {
     if (!c || c.at <= lastCmd.current) return
     lastCmd.current = c.at
     if (c.kind === 'reload') location.reload()
-    if (c.kind === 'identify') { setIdent(true); setTimeout(() => setIdent(false), 10000) }
+    if (c.kind === 'identify') { setIdent(true); setTimeout(() => setIdent(false), 60000) }
   }, [sc?.command])
 
   if (!screens.ready) return <div className="dif" />
@@ -74,7 +74,7 @@ function App() {
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>
         <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} />
-        {ident && <div className="dif__id"><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
+        {ident && <div className="dif__id"><span style={{ position: 'absolute', top: '3vmin', left: 0, right: 0, color: 'var(--p-or)', fontSize: '5vmin' }}>▲ HAUT ▲</span><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
       {hint && !SIMPLE && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
     </div>
