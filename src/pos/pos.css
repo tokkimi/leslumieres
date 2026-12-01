@@ -278,9 +278,15 @@ html.pos-html, html.pos-html body { overflow-x: clip; max-width: 100%; overscrol
   .adm__nav button, .adm__nav a { flex: none; padding: 9px 12px; font-size: 12px; }
   .pl-ed { grid-template-columns: 1fr; }
   .pl-side { position: static; }
-  .pl-it { grid-template-columns: 22px 70px minmax(0, 1fr); }
-  .pl-it .th { width: 70px; }
-  .pl-it > .acts { grid-column: 1 / -1; }
+  .pl-it { grid-template-columns: 22px 84px minmax(0, 1fr); grid-template-areas: "grip th acts" "info info info"; gap: 10px; }
+  .pl-it > .grip { grid-area: grip; padding-top: 10px; }
+  .pl-it > .th { grid-area: th; width: 84px; }
+  .pl-it > .acts { grid-area: acts; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-end; align-self: start; gap: 6px !important; }
+  .pl-it > .acts .p-btn { width: 38px; height: 38px; padding: 0; }
+  .pl-it > div:nth-child(3) { grid-area: info; }
+  .pl-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-fields input, .pl-fields select { min-width: 0; width: 100%; height: 44px; -webkit-appearance: none; appearance: none; }
+  .pl-fields label { min-width: 0; letter-spacing: .08em; }
 }
 @media print {
   .adm__nav, .adm__h, .no-print { display: none !important; }
@@ -311,3 +317,6 @@ a.p-btn { color: var(--p-txt); text-decoration: none; }
 }
 html.pos-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 .sg-l .sg-bg--v { position: absolute; inset: 0; filter: none; transform: none; background: radial-gradient(ellipse at 50% 40%, #2a1d10, #050404 75%); }
+
+/* pas de marge blanche du navigateur autour des pages de la caisse */
+html.pos-html, html.pos-html body { margin: 0; padding: 0; background: #0b0a09; }

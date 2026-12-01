@@ -353,12 +353,12 @@ function PlaylistEditor({ pl, media, used, onBack, toast }: { pl: Playlist; medi
             <div className="th"><Thumb m={m} /></div>
             <div style={{ minWidth: 0 }}>
               <b style={{ fontSize: 13 }}>{m?.name || 'Média supprimé'}</b> <small style={{ color: 'var(--p-mut)' }}>{m?.kind === 'video' ? `vidéo ${m.duration ? fmtDur(m.duration) : ''}` : 'image'}{m?.orientation ? ' · ' + m.orientation : ''}</small>
-              {m?.orientation && m.orientation !== 'carre' && m.orientation !== orient && <small style={{ display: 'block', color: 'var(--p-warn)' }}>Format {m.orientation} sur un écran {orient} : affiché en entier sur fond flouté</small>}
+              {m?.orientation && m.orientation !== 'carre' && m.orientation !== orient && <small style={{ display: 'block', color: 'var(--p-warn)' }}>Format {m.orientation} sur un écran {orient}  : affiché en entier, sans être coupé</small>}
               <div className="pl-fields">
                 <label>Durée (s){m?.kind === 'video' ? ' · 0 = vidéo entière' : ''}<input type="number" min={0} step={0.5} value={it.duration} onChange={e => setIt(i, { duration: Math.max(0, +e.target.value) })} /></label>
                 <label>Transition d'entrée<select value={it.transition} onChange={e => setIt(i, { transition: e.target.value as PlayItem['transition'] })}>{TRANSITIONS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
                 <label>Durée transition<select value={it.transition_ms} onChange={e => setIt(i, { transition_ms: +e.target.value })}>{[300, 600, 900, 1200, 1800, 2500].map(v => <option key={v} value={v}>{v / 1000} s</option>)}</select></label>
-                <label>Cadrage<select value={it.fit} onChange={e => setIt(i, { fit: e.target.value as 'cover' | 'contain' })}><option value="cover">Plein écran (bords coupés si besoin)</option><option value="contain">Visuel entier (fond flouté)</option></select></label>
+                <label>Cadrage<select value={it.fit} onChange={e => setIt(i, { fit: e.target.value as 'cover' | 'contain' })}><option value="cover">Plein écran</option><option value="contain">Visuel entier</option></select></label>
                 <label>De<input type="time" value={it.from || ''} onChange={e => setIt(i, { from: e.target.value || undefined })} /></label>
                 <label>À<input type="time" value={it.to || ''} onChange={e => setIt(i, { to: e.target.value || undefined })} /></label>
               </div>
