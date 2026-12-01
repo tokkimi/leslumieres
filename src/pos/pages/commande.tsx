@@ -51,7 +51,11 @@ function App() {
     document.querySelectorAll('.cmd__sec').forEach(el => io.observe(el))
     return () => io.disconnect()
   }, [])
-  useEffect(() => { document.querySelector(`[data-cat="${cat}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }, [cat])
+  // recentre la pastille active dans la barre, sans jamais faire bouger la page
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.cmd__cats'), chip = nav?.querySelector<HTMLElement>(`[data-cat="${cat}"]`)
+    if (nav && chip) nav.scrollTo({ left: chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' })
+  }, [cat])
 
   if (tracked) return <Track o={tracked} orders={orders} prep={s.prep_minutes} msg={s.pickup_message} onBack={() => setView(null)} />
 
@@ -73,7 +77,7 @@ function App() {
         <div className="p-card cmd__closed"><p className="p-script" style={{ fontSize: 30, margin: 0 }}>Petite pause</p><p style={{ color: 'var(--p-mut)' }}>La commande à table est fermée pour le moment. Passez commande au comptoir, on s'occupe de vous.</p></div>
       ) : <>
         <nav className="cmd__cats" aria-label="Catégories">
-          {CATS.map(c => <button key={c.id} data-cat={c.id} className="cmd__cat" aria-current={cat === c.id} onClick={() => document.getElementById('cat-' + c.id)?.scrollIntoView({ behavior: 'smooth' })}>{c.name}</button>)}
+          {CATS.map(c => <button key={c.id} data-cat={c.id} className="cmd__cat" aria-current={cat === c.id} onClick={() => { const el = document.getElementById('cat-' + c.id); if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - 118, behavior: 'smooth' }) }}>{c.name}</button>)}
         </nav>
         {CATS.map(c => (
           <section key={c.id} id={'cat-' + c.id} className="cmd__sec">
