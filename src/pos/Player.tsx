@@ -96,7 +96,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // surveillance : si la vidéo s'arrête ou ne démarre pas, on la relance (puis on la recharge)
     // surveillance douce : on relance seulement une vidéo en pause ; on ne recharge qu'en cas d'erreur réelle
     const iv = setInterval(() => {
-      if (el.ended) return
+      if (el.ended) { if (loop) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } return }
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
       if (el.paused) go()
       else if (loop && sync && el.readyState >= 3) {
@@ -108,7 +108,10 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s vitesse=${el.playbackRate}` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
-    return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go) }
+    // certaines télés (LG) ne rebouclent pas toutes seules : on relance nous-mêmes à la fin
+    const onEnd = () => { if (!loop) return; try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() }
+    el.addEventListener('ended', onEnd)
+    return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go); el.removeEventListener('ended', onEnd) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, src])
   // visuel portrait sur écran paysage (ou l'inverse) : on le montre en entier sur fond flouté plutôt que de le recadrer
