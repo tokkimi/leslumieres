@@ -67,11 +67,26 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
   const v = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const el = v.current; if (!el) return
-    if (role === 'cur') {
-      const want = (elapsed / 1000) % (el.duration || Infinity)
-      if (sync && Number.isFinite(want) && Math.abs(el.currentTime - want) > 0.6) el.currentTime = want
-      el.play().catch(() => {})
-    } else if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } }
+    // les télés (LG, Samsung) n'acceptent le lancement automatique que si la vidéo est muette « pour de vrai »
+    el.muted = true; el.defaultMuted = true; el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '')
+    if (role !== 'cur') { if (role === 'next') { el.pause(); try { el.currentTime = 0 } catch { /* */ } } return }
+    const start = performance.now() - elapsed
+    const want = () => ((performance.now() - start) / 1000) % (el.duration || Infinity)
+    const go = () => {
+      if (sync && Number.isFinite(el.duration) && Math.abs(el.currentTime - want()) > 0.8) { try { el.currentTime = want() } catch { /* */ } }
+      const p = el.play(); if (p) p.then(() => diag('lecture'), e => diag('bloquée: ' + (e?.name || e)))
+    }
+    go()
+    // surveillance : si la vidéo s'arrête ou ne démarre pas, on la relance (puis on la recharge)
+    let last = -1, stuck = 0
+    const iv = setInterval(() => {
+      if (el.ended) return
+      if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
+      if (el.paused || el.currentTime === last) { stuck++; if (stuck === 3) { el.load(); stuck = 0 } go() } else stuck = 0
+      last = el.currentTime
+    }, 1500)
+    el.addEventListener('loadedmetadata', go)
+    return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, src])
   // visuel portrait sur écran paysage (ou l'inverse) : on le montre en entier sur fond flouté plutôt que de le recadrer
@@ -87,6 +102,10 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
     </div>
   )
 }
+
+/** État de lecture, remonté à l'admin par la télé (diagnostic à distance). */
+export const DIAG = { msg: '', at: 0 }
+function diag(msg: string) { if (DIAG.msg !== msg) { DIAG.msg = msg; DIAG.at = Date.now() } }
 
 export function Idle() {
   return <div className="sg sg--idle"><img src="/assets/img/logo/les-lumieres.svg" alt="Les Lumières" /></div>

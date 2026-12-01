@@ -1,10 +1,13 @@
 import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import legacy from '@vitejs/plugin-legacy'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(),
+    // anciennes télés (LG / Samsung avant 2022, vieux navigateurs) : code adapté + compléments chargés seulement par elles
+    legacy({ targets: ['chrome >= 53', 'safari >= 11', 'firefox >= 60', 'edge >= 79'], modernTargets: ['chrome >= 64', 'safari >= 12', 'firefox >= 67', 'edge >= 79'], modernPolyfills: true })],
   // numéro de version des images : change à chaque build, les téléphones rechargent les nouveaux visuels
   define: { __ASSET_V__: JSON.stringify(Date.now().toString(36)) },
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
