@@ -38,6 +38,12 @@ function App() {
 
   useEffect(() => { keepAwake(); clockOffset().then(setOffset); const t = setTimeout(() => setHint(false), 8000); return () => clearTimeout(t) }, [])
   useEffect(() => { if (id) store.set('pos_screen', id) }, [id])
+  // télé sans écran attribué : s'il ne reste qu'un seul écran jamais connecté, elle le prend toute seule
+  useEffect(() => {
+    if (!screens.ready || screens.rows.some(s => s.id === id)) return
+    const free = screens.rows.filter(s => !s.last_seen)
+    if (free.length === 1) setId(free[0].id)
+  }, [screens.ready, screens.rows, id])
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
