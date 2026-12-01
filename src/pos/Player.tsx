@@ -29,7 +29,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   const curRef = useRef<{ key: string; idx: number } | null>(null)
   const enter = useRef<Record<string, number>>({})
 
-  if (!pos || !items.length) return <Idle />
+  if (!pos || !items.length) { diag(`aucun visuel (playlist ${playlist ? playlist.items.length : 'absente'}, médias ${media.length})`); return <Idle /> }
   const solo = items.length === 1
   const curKey = solo ? 'solo' : `${pos.cycle}-${pos.index}`
   const it = items[pos.index]
@@ -84,6 +84,7 @@ function Layer({ m, src, item, role, elapsed, sync, loop, screen, style }: { m: 
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
       if (el.paused || el.currentTime === last) { stuck++; if (stuck === 3) { el.load(); stuck = 0 } go() } else stuck = 0
       last = el.currentTime
+      diag(`${el.paused ? 'pause' : 'lit'} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 1500)
     el.addEventListener('loadedmetadata', go)
     return () => { clearInterval(iv); el.removeEventListener('loadedmetadata', go) }
