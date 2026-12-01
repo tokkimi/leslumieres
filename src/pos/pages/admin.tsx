@@ -427,7 +427,7 @@ function Library({ toast }: { toast: (m: string) => void }) {
     removeMedia(m); toast('Visuel supprimé')
   }
   return <>
-    <Head eyebrow="Affichage dynamique" title="Médiathèque" sub="Tous vos visuels pour les écrans. Les vidéos tournent en boucle sans son." />
+    <Head eyebrow="Affichage dynamique" title="Médiathèque" sub="Tous vos visuels pour les écrans. Les vidéos tournent en boucle sans son. 50 Mo maximum par fichier." />
     <Upload />
     <div className="chips" style={{ margin: '18px 0' }}>{([['all', 'Tout'], ['image', 'Images'], ['video', 'Vidéos'], ['horizontal', 'Paysage'], ['vertical', 'Portrait']] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
     <div className="lib">{list.map(m => <div key={m.id} className="p-card lib__it">
@@ -456,7 +456,7 @@ function SettingsTab({ s, toast }: { s: Settings; toast: (m: string) => void }) 
       <section className="p-card panel" style={{ display: 'grid', gap: 16 }}>
         <h2>Accès & prévenir le client</h2>
         <label className="f">Code de l'admin<input value={f.admin_pin} onChange={e => set({ admin_pin: e.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" /></label>
-        <div className="scr__row"><Sw on={f.sms_enabled} set={v => set({ sms_enabled: v })} label="SMS" /><span><b>SMS « c'est prêt »</b><br /><small style={{ color: 'var(--p-mut)' }}>{import.meta.env.VITE_NOTIFY_URL ? 'Service SMS branché.' : 'À brancher (compte Brevo ou Twilio). En attendant, le téléphone du client sonne et vibre sur sa page de suivi.'}</small></span></div>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--p-mut)', lineHeight: 1.5 }}><b style={{ color: 'var(--p-txt)' }}>Prévenir le client</b> : gratuit, sans SMS. Sa page de suivi sonne, vibre et passe en plein écran « C'est prêt », et l'écran de retrait affiche son numéro.</p>
         <div className="p-card" style={{ padding: 14, boxShadow: 'var(--p-in)' }}>
           <b style={{ color: ONLINE ? 'var(--p-ok)' : 'var(--p-warn)' }}>{ONLINE ? '● Base en ligne connectée' : '● Mode démonstration'}</b>
           <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--p-mut)', lineHeight: 1.5 }}>{ONLINE ? 'Commandes, écrans et visuels sont partagés en temps réel entre tous les appareils.' : 'Les données restent dans ce navigateur (synchronisées entre ses onglets). Pour relier les téléphones des clients, la cuisine et les télés, il faut brancher la base en ligne.'}</p>
