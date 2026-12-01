@@ -65,7 +65,9 @@ function App() {
         : <p style={{ color: 'var(--p-mut)', maxWidth: 380 }}>Aucun écran déclaré. Ajoutez-le dans l'admin (onglet Écrans), puis ouvrez son lien sur la télé.</p>}
     </div>
   )
-  const r = sc.rotate || 0, side = r === 90 || r === 270
+  // écran déclaré vertical mais la télé sort une image paysage (télé accrochée debout) : on pivote tout seul d'un quart de tour
+  const auto = !sc.rotate && sc.orientation === 'vertical' && innerWidth > innerHeight
+  const r = auto ? 270 : sc.rotate || 0, side = r === 90 || r === 270
   // sans rotation : la scène colle aux bords de la fenêtre (rien ne bouge si la barre du navigateur de la télé apparaît)
   const stage: React.CSSProperties = r === 0 ? { left: 0, top: 0, right: 0, bottom: 0, transform: 'none' } : { width: side ? '100vh' : '100vw', height: side ? '100vw' : '100vh', transform: `translate(-50%, -50%) rotate(${r}deg)` }
   return (
