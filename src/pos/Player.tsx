@@ -92,7 +92,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
     // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
     const wall = loop && sync
-    const LAT_KEY = 'll_wall_lat'
+    const LAT_KEY = 'll_wall_lat2'
     let aligning = false, lastAlign = -1e9, checkLat = false
     let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 0.15 } catch { return 0.15 } })()
     const samples: number[] = []
@@ -101,7 +101,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
       if (samples.length >= 3) {
         const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
-        lat = Math.min(1.5, Math.max(0, lat - m * 0.8))
+        lat = Math.min(1.2, Math.max(0, lat - m * 0.5))
         try { localStorage.setItem(LAT_KEY, lat.toFixed(3)) } catch { /* */ }
       }
       samples.length = 0
@@ -129,11 +129,21 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       if (el.paused) go()
       else if (wall && el.readyState >= 3) {
         const d = ahead()
-        // on laisse la vidéo se stabiliser 4 s après une relance avant de mesurer
-        if (checkLat) { if (performance.now() - lastAlign > 4000 + lat * 1000) checkLat = false }
-        else if (Math.abs(d) < 3) { samples.push(d); if (samples.length > 8) samples.shift() }
-        const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
-        if (Math.abs(d) > 3 || (samples.length >= 3 && Math.abs(med) > 0.12)) align()
+        // on laisse la vidéo se stabiliser quelques secondes après une relance avant de mesurer
+        if (checkLat) { if (performance.now() - lastAlign > 4000 + lat * 1000) checkLat = false; el.playbackRate = 1 }
+        else {
+          if (Math.abs(d) < 3) { samples.push(d); if (samples.length > 5) samples.shift() }
+          const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
+          if (Math.abs(d) > 1.5 || (!rateOk && samples.length >= 3 && Math.abs(med) > 0.15)) { el.playbackRate = 1; align() }
+          else if (samples.length >= 3) {
+            // correction fine et invisible : on accélère ou ralentit de 1 à 3 % jusqu'à être pile
+            const r = Math.abs(med) < 0.03 ? 1 : Math.min(1.03, Math.max(0.97, 1 - med * 0.08))
+            el.playbackRate = r
+            if (r !== 1 && Math.abs(el.playbackRate - r) > 0.005) rateOk = false
+            if (r !== 1 && Math.abs(med) >= Math.abs(lastD) - 0.01) { if (++slowTicks >= 8) rateOk = false } else slowTicks = 0
+            lastD = med
+          }
+        }
       }
       else if (!wall && loop && el.readyState >= 3) {
         // recalage en douceur : on ralentit ou accélère de 5 % au lieu de sauter (les sauts font « accélérer » l'animation sur les télés)
@@ -148,7 +158,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
           lastD = d
         }
       }
-      diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s démarrage=${lat.toFixed(2)}s` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
+      diag(`${el.paused ? 'pause' : 'lit'}${loop && sync ? ` écart=${ahead().toFixed(2)}s démarrage=${lat.toFixed(2)}s vitesse=${el.playbackRate}` : ''} t=${el.currentTime.toFixed(1)} prêt=${el.readyState} réseau=${el.networkState} ${el.src.slice(-28)}`)
     }, 2000)
     el.addEventListener('loadedmetadata', go)
     // certaines télés (LG) ne rebouclent pas toutes seules : on relance nous-mêmes à la fin
