@@ -92,16 +92,16 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
     // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
     const wall = loop && sync
-    const LAT_KEY = 'll_wall_lat2'
+    const LAT_KEY = 'll_wall_lat3'
     let aligning = false, lastAlign = -1e9, checkLat = false
-    let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 0.15 } catch { return 0.15 } })()
+    let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 0.3 } catch { return 0.3 } })()
     const samples: number[] = []
     const align = () => {
-      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 45000) return false
+      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 25000) return false
       // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
-      if (samples.length >= 3) {
+      if (samples.length >= 5) {
         const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
-        lat = Math.min(1.2, Math.max(0, lat - m * 0.5))
+        if (Math.abs(m) < 1.5) lat = Math.min(0.9, Math.max(0, lat - m * 0.6)) // on n'apprend que sur une mesure plausible
         try { localStorage.setItem(LAT_KEY, lat.toFixed(3)) } catch { /* */ }
       }
       samples.length = 0
@@ -130,13 +130,13 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       else if (wall && el.readyState >= 3) {
         const d = ahead()
         // on laisse la vidéo se stabiliser quelques secondes après une relance avant de mesurer
-        if (checkLat) { if (performance.now() - lastAlign > 4000 + lat * 1000) checkLat = false; el.playbackRate = 1 }
+        if (checkLat) { if (performance.now() - lastAlign > 6000 + lat * 1000) checkLat = false; el.playbackRate = 1 }
         else {
           if (Math.abs(d) < 3) { samples.push(d); if (samples.length > 5) samples.shift() }
           const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
           // les télés LG ignorent la vitesse de lecture et donnent une position approximative : on ne corrige qu'un vrai décalage (> 1 s), sans s'acharner
           el.playbackRate = 1
-          if (Math.abs(d) > 2.5 || (samples.length >= 5 && Math.abs(med) > 1)) align()
+          if (Math.abs(d) > 2.5 || (samples.length >= 5 && Math.abs(med) > 0.3)) align()
         }
       }
       else if (!wall && loop && el.readyState >= 3) {
