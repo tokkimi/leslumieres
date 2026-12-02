@@ -51,7 +51,8 @@ export function parisMinutes(t = Date.now()) {
   const d = new Date(t); return d.getHours() * 60 + d.getMinutes()
 }
 /** Les écrans sont-ils en veille à cet instant ? (plage pouvant passer minuit) */
-export function asleep(s: { sleep_enabled?: boolean; sleep_from?: string; sleep_to?: string }, t = Date.now()) {
+export function asleep(s: { sleep_enabled?: boolean; sleep_from?: string; sleep_to?: string; sleep_after?: number }, t = Date.now()) {
+  if (s.sleep_after && t < s.sleep_after) return false // veille programmée pour commencer plus tard
   if (!s.sleep_enabled || !s.sleep_from || !s.sleep_to || s.sleep_from === s.sleep_to) return false
   const f = hm(s.sleep_from)!, e = hm(s.sleep_to)!, n = parisMinutes(t)
   return f < e ? n >= f && n < e : n >= f || n < e

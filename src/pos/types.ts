@@ -86,6 +86,7 @@ export type Settings = {
   sleep_enabled: boolean     // veille des écrans (écran noir, vidéos arrêtées)
   sleep_from: string         // 'HH:MM', heure française
   sleep_to: string
+  sleep_after?: number       // la veille ne s'applique qu'à partir de cet instant
 }
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main', ordering_open: true, prep_minutes: 15, tables: 20,
