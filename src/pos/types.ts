@@ -83,11 +83,15 @@ export type Settings = {
   admin_pin: string
   sms_enabled: boolean
   unavailable: string[]      // identifiants des plats en rupture
+  sleep_enabled: boolean     // veille des écrans (écran noir, vidéos arrêtées)
+  sleep_from: string         // 'HH:MM', heure française
+  sleep_to: string
 }
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main', ordering_open: true, prep_minutes: 15, tables: 20,
   pickup_message: 'Votre commande vous attend au comptoir.',
   admin_pin: '2020', sms_enabled: false, unavailable: [],
+  sleep_enabled: true, sleep_from: '00:00', sleep_to: '09:00',
 }
 
 export type Tables = { orders: Order; screens: Screen; playlists: Playlist; media: Media; settings: Settings }

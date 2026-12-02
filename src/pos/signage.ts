@@ -40,3 +40,19 @@ export function position(items: PlayItem[], media: Record<string, Media>, t: num
 }
 export const fmtDur = (s: number) => s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60) ? Math.round(s % 60) + ' s' : ''}` : `${Math.round(s * 10) / 10} s`
 export const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
+
+/** Minutes écoulées depuis minuit, heure française (quel que soit le réglage horaire de la télé). */
+export function parisMinutes(t = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(t))
+    const h = Number(parts.find(p => p.type === 'hour')?.value) % 24, m = Number(parts.find(p => p.type === 'minute')?.value)
+    if (Number.isFinite(h) && Number.isFinite(m)) return h * 60 + m
+  } catch { /* */ }
+  const d = new Date(t); return d.getHours() * 60 + d.getMinutes()
+}
+/** Les écrans sont-ils en veille à cet instant ? (plage pouvant passer minuit) */
+export function asleep(s: { sleep_enabled?: boolean; sleep_from?: string; sleep_to?: string }, t = Date.now()) {
+  if (!s.sleep_enabled || !s.sleep_from || !s.sleep_to || s.sleep_from === s.sleep_to) return false
+  const f = hm(s.sleep_from)!, e = hm(s.sleep_to)!, n = parisMinutes(t)
+  return f < e ? n >= f && n < e : n >= f || n < e
+}

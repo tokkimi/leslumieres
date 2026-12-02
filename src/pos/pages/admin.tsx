@@ -455,6 +455,15 @@ function SettingsTab({ s, toast }: { s: Settings; toast: (m: string) => void }) 
         <label className="f">Nombre de tables<input type="number" min={1} max={200} value={f.tables} onChange={e => set({ tables: +e.target.value || 1 })} /></label>
       </section>
       <section className="p-card panel" style={{ display: 'grid', gap: 16 }}>
+        <h2>Veille des écrans</h2>
+        <div className="scr__row"><Sw on={f.sleep_enabled} set={v => set({ sleep_enabled: v })} label="Veille des écrans" /><span><b>Veille {f.sleep_enabled ? 'activée' : 'désactivée'}</b><br /><small style={{ color: 'var(--p-mut)' }}>Pendant la veille, toutes les télés passent en écran noir et les vidéos s'arrêtent. Elles reprennent seules à l'heure prévue, synchronisées. Heure française.</small></span></div>
+        <div className="scr__row">
+          <label className="f" style={{ flex: 1, minWidth: 130 }}>Mise en veille à<input type="time" value={f.sleep_from} onChange={e => set({ sleep_from: e.target.value })} disabled={!f.sleep_enabled} /></label>
+          <label className="f" style={{ flex: 1, minWidth: 130 }}>Reprise à<input type="time" value={f.sleep_to} onChange={e => set({ sleep_to: e.target.value })} disabled={!f.sleep_enabled} /></label>
+        </div>
+        <small style={{ color: 'var(--p-mut)' }}>Pensez à enregistrer. Le changement arrive sur les télés en quelques secondes.</small>
+      </section>
+      <section className="p-card panel" style={{ display: 'grid', gap: 16 }}>
         <h2>Accès & prévenir le client</h2>
         <label className="f">Code de l'admin<input value={f.admin_pin} onChange={e => set({ admin_pin: e.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" /></label>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--p-mut)', lineHeight: 1.5 }}><b style={{ color: 'var(--p-txt)' }}>Prévenir le client</b> : gratuit, sans SMS. Sa page de suivi sonne, vibre et passe en plein écran « C'est prêt », et l'écran de retrait affiche son numéro.</p>
