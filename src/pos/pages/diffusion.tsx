@@ -53,6 +53,12 @@ function App() {
 
   useEffect(() => { keepAwake(); clockOffset().then(setOffset); const ck = setInterval(() => clockOffset().then(setOffset), 600000); const t = setTimeout(() => setHint(false), 8000); return () => { clearTimeout(t); clearInterval(ck) } }, [])
   useEffect(() => { if (id) store.set('pos_screen', id) }, [id])
+  // chaque nuit vers 4 h 30 : rechargement automatique (mémoire fraîche, horloge remesurée) → le mur reste calé dans la durée
+  useEffect(() => {
+    const t0 = Date.now()
+    const i = setInterval(() => { const d = new Date(); if (d.getHours() === 4 && d.getMinutes() >= 30 && d.getMinutes() < 35 && Date.now() - t0 > 3600000) location.reload() }, 60000)
+    return () => clearInterval(i)
+  }, [])
   // télé sans écran attribué : s'il ne reste qu'un seul écran jamais connecté, elle le prend toute seule
   useEffect(() => {
     if (!screens.ready || screens.rows.some(s => s.id === id)) return

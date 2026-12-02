@@ -92,9 +92,19 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
     // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
     const wall = loop && sync
-    let aligning = false, lastAlign = -1e9, lat = 0.08, checkLat = false
+    const LAT_KEY = 'll_wall_lat'
+    let aligning = false, lastAlign = -1e9, checkLat = false
+    let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 0.15 } catch { return 0.15 } })()
+    const samples: number[] = []
     const align = () => {
-      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 15000) return false
+      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 12000) return false
+      // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
+      if (samples.length >= 3) {
+        const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
+        lat = Math.min(1.5, Math.max(0, lat - m * 0.8))
+        try { localStorage.setItem(LAT_KEY, lat.toFixed(3)) } catch { /* */ }
+      }
+      samples.length = 0
       aligning = true; lastAlign = performance.now()
       let tgt = Math.ceil(want() + 1); if (tgt > D - 1) tgt = 0
       el.pause(); el.playbackRate = 1; try { el.currentTime = tgt } catch { /* */ }
@@ -119,8 +129,11 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       if (el.paused) go()
       else if (wall && el.readyState >= 3) {
         const d = ahead()
-        if (checkLat) { checkLat = false; if (Math.abs(d) < 1) lat = Math.min(1, Math.max(0, lat - d)) } // apprend le temps de démarrage de cette télé
-        if (Math.abs(d) > 0.15) align()
+        // on laisse la vidéo se stabiliser 4 s après une relance avant de mesurer
+        if (checkLat) { if (performance.now() - lastAlign > 4000 + lat * 1000) checkLat = false }
+        else if (Math.abs(d) < 3) { samples.push(d); if (samples.length > 8) samples.shift() }
+        const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
+        if (Math.abs(d) > 3 || (samples.length >= 3 && Math.abs(med) > 0.12)) align()
       }
       else if (!wall && loop && el.readyState >= 3) {
         // recalage en douceur : on ralentit ou accélère de 5 % au lieu de sauter (les sauts font « accélérer » l'animation sur les télés)
