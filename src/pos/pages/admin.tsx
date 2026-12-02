@@ -7,7 +7,7 @@ import { CATS, LOGO, eur, img, lower } from '@/lib/menu'
 import { useLive, useNow, useSettings, useToast } from '../hooks'
 import { numLabel, setStatus } from '../orders'
 import { ONLINE, addMediaFile, mediaSrc, patch, remove, removeMedia, saveSettings, todayISO, uid, upsert } from '../store'
-import { DAYS, ensureBuiltins, fmtDur, itemSeconds } from '../signage'
+import { DAYS, asleep, ensureBuiltins, fmtDur, itemSeconds } from '../signage'
 import { Player } from '../Player'
 import { STATUS_LABEL, TRANSITIONS, type Media, type Order, type OrderStatus, type PlayItem, type Playlist, type Screen, type Settings } from '../types'
 import '../pos.css'
@@ -101,7 +101,8 @@ function Dash() {
   }, [valid, days])
   const tables = useMemo(() => { const m: Record<string, number> = {}; today.forEach(o => { m[o.table] = (m[o.table] || 0) + 1 }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6) }, [today])
   return <>
-    <Head eyebrow={new Date(now).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} title="Tableau de bord" sub="Commandes passées depuis les tables (QR code), en direct." />
+    <Head eyebrow={new Date(now).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} title="Tableau de bord" sub="Ce que diffusent les télés et les commandes à table, en direct." />
+    <LiveWall />
     <div className="kpis">
       <div className="p-card kpi"><span>Chiffre du jour</span><b>{eur(ca)}</b><small>commandes à table</small></div>
       <div className="p-card kpi"><span>Commandes</span><b>{today.length}</b><small>{live} en cours</small></div>
@@ -115,6 +116,55 @@ function Dash() {
       <section className="p-card panel"><h2>Tables les plus actives · aujourd'hui</h2>{tables.length ? <table className="tbl"><tbody>{tables.map(([t, n]) => <tr key={t}><td>{t === 'Comptoir' ? 'Comptoir' : 'Table ' + t}</td><td className="mono">{n} commande{n > 1 ? 's' : ''}</td></tr>)}</tbody></table> : <p className="p-empty">—</p>}</section>
     </div>
   </>
+}
+
+/* ---------------- Écrans en direct : ce que montrent les télés, à la même seconde ---------------- */
+function LiveWall() {
+  const screens = useLive('screens'), playlists = useLive('playlists'), media = useLive('media')
+  const s = useSettings()
+  const now = useNow(5000)
+  const [on, setOn] = useState(true)
+  const list = [...screens.rows].sort((a, b) => a.created_at - b.created_at)
+  const groups = [list.filter(x => x.orientation === 'vertical'), list.filter(x => x.orientation !== 'vertical')].filter(g => g.length)
+  const sleeping = asleep(s, now)
+  const info = (sc: Screen) => {
+    const dev = sc.device || ''
+    const ecart = dev.match(/écart=(-?[\d.]+)s/)?.[1]
+    const online = !!sc.last_seen && now - sc.last_seen < 120000
+    const paused = / pause /.test(dev)
+    return { online, ecart: ecart ? Math.abs(parseFloat(ecart)) : null, paused }
+  }
+  return (
+    <section className="p-card panel" style={{ marginBottom: 18 }}>
+      <div className="scr__row" style={{ marginBottom: 14 }}>
+        <h2 style={{ margin: 0, flex: 1 }}>Écrans en direct</h2>
+        {sleeping && <span className="p-badge" style={{ color: 'var(--p-blue)' }}><i className="p-dot" />Veille jusqu'à {s.sleep_to}</span>}
+        <button className="p-btn p-btn--sm p-btn--ghost" onClick={() => setOn(v => !v)}>{on ? 'Masquer les vidéos' : 'Afficher les vidéos'}</button>
+      </div>
+      {!list.length && <p className="p-empty">Aucun écran déclaré.</p>}
+      {groups.map((g, gi) => (
+        <div key={gi} className="live-row" style={{ marginBottom: gi < groups.length - 1 ? 18 : 0 }}>
+          {g.map(sc => {
+            const pl = playlists.rows.find(p => p.id === sc.playlist_id) || null
+            const st = info(sc)
+            return (
+              <div key={sc.id} className={`live-tv${sc.orientation === 'vertical' ? ' v' : ''}`}>
+                <div className="live-tv__screen">
+                  {!on ? null : sleeping ? <div className="live-tv__sleep">Veille</div> : <Player playlist={pl} media={media.rows} sync={sc.sync} orientation={sc.orientation} preview />}
+                </div>
+                <div className="live-tv__meta">
+                  <b>{sc.name}</b>
+                  <span style={{ color: st.online ? 'var(--p-ok)' : 'var(--p-bad)' }}><i className="p-dot" /> {st.online ? (st.paused ? 'se recale' : 'en ligne') : 'hors ligne'}</span>
+                  {st.online && st.ecart !== null && <span style={{ color: st.ecart < 0.35 ? 'var(--p-ok)' : st.ecart < 1 ? 'var(--p-warn)' : 'var(--p-bad)' }}>synchro {st.ecart < 0.35 ? 'OK' : '± ' + st.ecart.toFixed(1) + ' s'}</span>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ))}
+      <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--p-mut)' }}>Chaque vignette passe la même vidéo, à la même seconde que la télé. L'état (en ligne, synchro) est mis à jour par les télés toutes les 45 s.</p>
+    </section>
+  )
 }
 
 /* ---------------- Commandes ---------------- */

@@ -56,7 +56,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
     // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
-    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} preview={preview} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
@@ -69,12 +69,12 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   )
 }
 
-function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
   const remote = pre && src0 ? m.url_r270 : src0
   // vidéo en boucle : téléchargée une fois et gardée en mémoire → reboucle instantanément, sans re-télécharger (télés LG)
-  const src = useLocalCopy(remote, m.kind === 'video' && loop)
+  const src = useLocalCopy(remote, m.kind === 'video' && loop && !preview) // l'aperçu de l'admin ne télécharge pas tout en mémoire
   const v = useRef<HTMLVideoElement>(null)
   const offRef = useRef(offset); offRef.current = offset
   useEffect(() => {
