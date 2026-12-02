@@ -25,7 +25,8 @@ async function clockOffset() {
         if (srv && (!best || t1 - t0 < best.rtt)) best = { rtt: t1 - t0, off: srv - (t0 + t1) / 2 }
       } catch { /* */ }
     }
-    if (best) return best.off
+    // les télés ont déjà une heure internet précise : on ne corrige que si elle est vraiment fausse (la mesure via le réseau est moins fiable sur les LG)
+    if (best) return Math.abs(best.off) > 1500 ? best.off : 0
   }
   const samples: number[] = []
   for (let i = 0; i < 3; i++) {
