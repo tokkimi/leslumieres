@@ -97,7 +97,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 0.15 } catch { return 0.15 } })()
     const samples: number[] = []
     const align = () => {
-      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 12000) return false
+      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 45000) return false
       // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
       if (samples.length >= 3) {
         const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
@@ -134,15 +134,9 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
         else {
           if (Math.abs(d) < 3) { samples.push(d); if (samples.length > 5) samples.shift() }
           const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
-          if (Math.abs(d) > 1.5 || (!rateOk && samples.length >= 3 && Math.abs(med) > 0.15)) { el.playbackRate = 1; align() }
-          else if (samples.length >= 3) {
-            // correction fine et invisible : on accélère ou ralentit de 1 à 3 % jusqu'à être pile
-            const r = Math.abs(med) < 0.03 ? 1 : Math.min(1.03, Math.max(0.97, 1 - med * 0.08))
-            el.playbackRate = r
-            if (r !== 1 && Math.abs(el.playbackRate - r) > 0.005) rateOk = false
-            if (r !== 1 && Math.abs(med) >= Math.abs(lastD) - 0.01) { if (++slowTicks >= 8) rateOk = false } else slowTicks = 0
-            lastD = med
-          }
+          // les télés LG ignorent la vitesse de lecture et donnent une position approximative : on ne corrige qu'un vrai décalage (> 1 s), sans s'acharner
+          el.playbackRate = 1
+          if (Math.abs(d) > 2.5 || (samples.length >= 5 && Math.abs(med) > 1)) align()
         }
       }
       else if (!wall && loop && el.readyState >= 3) {
