@@ -12,9 +12,9 @@ export const SIMPLE = q === '1' || (q !== '0' && typeof navigator !== 'undefined
 
 const SLIDE = new Set(['glisse-gauche', 'glisse-droite', 'glisse-haut'])
 
-type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical'; turn?: number }
+type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical'; turn?: number; precise?: boolean }
 
-export function Player({ playlist, media, sync, offset = 0, preview, orientation, turn }: Props) {
+export function Player({ playlist, media, sync, offset = 0, preview, orientation, turn, precise }: Props) {
   const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
   const [srcs, setSrcs] = useState<Record<string, string>>({})
   useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
@@ -56,7 +56,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
     // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
-    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} preview={preview} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} preview={preview} precise={precise} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
@@ -69,7 +69,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   )
 }
 
-function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, precise, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; precise?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
   const remote = pre && src0 ? m.url_r270 : src0
@@ -92,21 +92,21 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
     // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
     const wall = loop && sync
-    const LAT_KEY = 'll_wall_lat5'
+    const LAT_KEY = precise ? 'll_wall_lat5' : 'll_wall_lat4'
     let aligning = false, lastAlign = -1e9, checkLat = false
-    let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : 1.5 } catch { return 1.5 } })()
+    let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : precise ? 1.5 : 0.1 } catch { return precise ? 1.5 : 0.1 } })()
     const samples: number[] = []
     const align = () => {
-      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < 15000) return false
+      const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < (precise ? 15000 : 60000)) return false
       // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
       if (samples.length >= 4) {
         const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
-        if (Math.abs(m) < 8) lat = Math.min(6, Math.max(0, lat - m * 0.8)) // délai de démarrage propre à cette télé (les LG : 1,5 à 5 s)
+        if (precise && Math.abs(m) < 8) lat = Math.min(6, Math.max(0, lat - m * 0.8)) // délai de démarrage propre à cette télé (les LG : 1,5 à 5 s)
         try { localStorage.setItem(LAT_KEY, lat.toFixed(3)) } catch { /* */ }
       }
       samples.length = 0
       aligning = true; lastAlign = performance.now()
-      let tgt = Math.ceil(want() + 1 + lat); if (tgt > D - 1) tgt = Math.max(0, Math.ceil(tgt - D)) // on vise assez loin pour laisser à la télé le temps de démarrer
+      let tgt = Math.ceil(want() + 1 + (precise ? lat : 0)); if (tgt > D - 1) tgt = Math.max(0, Math.ceil(tgt - D)) // on vise assez loin pour laisser à la télé le temps de démarrer
       el.pause(); el.playbackRate = 1; try { el.currentTime = tgt } catch { /* */ }
       const wait = ((((tgt - want()) % D) + D) % D) - lat
       setTimeout(() => { aligning = false; checkLat = true; const p = el.play(); if (p) p.catch(() => {}) }, Math.max(0, wait * 1000))
@@ -136,7 +136,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
           const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
           // les télés LG ignorent la vitesse de lecture et donnent une position approximative : on ne corrige qu'un vrai décalage (> 1 s), sans s'acharner
           el.playbackRate = 1
-          if (samples.length >= 4 && Math.abs(med) > 0.3) align() // tant qu'elle n'est pas calée à 0,3 s près
+          if (precise ? samples.length >= 4 && Math.abs(med) > 0.3 : samples.length >= 5 && Math.abs(med) > 2) align()
         }
       }
       else if (!wall && loop && el.readyState >= 3) {

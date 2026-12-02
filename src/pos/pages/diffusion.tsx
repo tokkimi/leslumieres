@@ -49,12 +49,14 @@ function App() {
   const now = useNow(20000)
   const sleeping = asleep(settings, now)
   const sleepRef = useRef(false); sleepRef.current = sleeping
+  const scRef = useRef<{ precise?: boolean } | undefined>(undefined)
   const [offset, setOffset] = useState(0)
   const offsetRef = useRef(0); offsetRef.current = offset
   const [ident, setIdent] = useState(false)
   const [hint, setHint] = useState(true)
   const lastCmd = useRef<number | null>(null)
   const sc = screens.rows.find(s => s.id === id)
+  scRef.current = sc
   const pl = playlists.rows.find(p => p.id === sc?.playlist_id) || null
 
   useEffect(() => { keepAwake(); clockOffset().then(setOffset); const ck = setInterval(() => clockOffset().then(setOffset), 600000); const t = setTimeout(() => setHint(false), 8000); return () => { clearTimeout(t); clearInterval(ck) } }, [])
@@ -74,7 +76,7 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · horloge ${Math.round(offsetRef.current)} ms · vidéo : ${sleepRef.current ? 'veille' : DIAG.msg || '—'}` }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · horloge ${Math.round(offsetRef.current)} ms · ${scRef.current?.precise ? 'correcteur précis' : 'correcteur simple'} · vidéo : ${sleepRef.current ? 'veille' : DIAG.msg || '—'}` }) }).catch(() => {})
     beat(); const first = setTimeout(beat, 12000); const i = setInterval(beat, 45000); return () => { clearInterval(i); clearTimeout(first) }
   }, [id])
   // commandes envoyées depuis l'admin
@@ -107,7 +109,7 @@ function App() {
   return (
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>
-        {sleeping ? <div className="sg" style={{ background: '#000' }} /> : <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} turn={turn} />}
+        {sleeping ? <div className="sg" style={{ background: '#000' }} /> : <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} turn={turn} precise={!!sc.precise} />}
         {ident && <div className="dif__id" style={turn ? { left: '50%', top: '50%', right: 'auto', bottom: 'auto', width: '100vh', height: '100vw', transform: `translate(-50%, -50%) rotate(${turn}deg)` } : undefined}><span style={{ position: 'absolute', top: '3vmin', left: 0, right: 0, color: 'var(--p-or)', fontSize: '5vmin' }}>▲ HAUT ▲</span><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
       {hint && !SIMPLE && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
