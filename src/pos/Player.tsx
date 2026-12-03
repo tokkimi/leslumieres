@@ -74,7 +74,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
   const remote = pre && src0 ? m.url_r270 : src0
   // vidéo en boucle : téléchargée une fois et gardée en mémoire → reboucle instantanément, sans re-télécharger (télés LG)
-  const src = useLocalCopy(remote, m.kind === 'video' && loop && !preview) // l'aperçu de l'admin ne télécharge pas tout en mémoire
+  const src = useLocalCopy(remote, m.kind === 'video' && loop && !preview && !SIMPLE) // télés LG : lecture en direct (depuis la mémoire elles lisent trop lentement et dérivent) // l'aperçu de l'admin ne télécharge pas tout en mémoire
   const v = useRef<HTMLVideoElement>(null)
   const offRef = useRef(offset); offRef.current = offset
   useEffect(() => {
