@@ -88,7 +88,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     const drift = () => { const d = Math.abs(el.currentTime - want()); return Math.min(d, (el.duration || Infinity) - d) }
     // écart signé (+ = en avance), ramené dans la boucle
     const ahead = () => { const D = el.duration || 0; let d = el.currentTime - want(); if (D) { if (d > D / 2) d -= D; if (d < -D / 2) d += D } return d }
-    let lastSeek = 0, rateOk = true, slowTicks = 0, lastD = 0
+    let lastSeek = 0, rateOk = true, slowTicks = 0, lastD = 0, lastT = -1, stall = 0
     // mur d'écrans : on se cale sur la prochaine seconde pile (les vidéos ont une image-clé chaque seconde, la télé y saute exactement),
     // on attend en pause, puis on démarre au moment précis où l'horloge commune y arrive
     const wall = loop && sync
@@ -126,6 +126,12 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
       if (aligning) return
       if (el.ended) { if (loop) { if (!(wall && align())) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } } return }
       if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
+      // vidéo figée (les LG restent parfois coincées au rebouclage) : on la relance à la bonne seconde
+      if (wall && !el.paused && !aligning) {
+        if (Math.abs(el.currentTime - lastT) < 0.05) { if (++stall >= 2) { stall = 0; try { el.currentTime = want() } catch { /* */ } const p = el.play(); if (p) p.catch(() => {}) } }
+        else stall = 0
+        lastT = el.currentTime
+      }
       if (el.paused) go()
       else if (wall && el.readyState >= 3) {
         const d = ahead()
