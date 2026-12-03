@@ -142,7 +142,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
           const med = samples.length >= 3 ? [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] : 0
           // les télés LG ignorent la vitesse de lecture et donnent une position approximative : on ne corrige qu'un vrai décalage (> 1 s), sans s'acharner
           el.playbackRate = 1
-          if (precise ? samples.length >= 4 && Math.abs(med) > 0.3 : samples.length >= 5 && Math.abs(med) > 2) align()
+          if (Math.abs(d) > 3 || (precise ? samples.length >= 4 && Math.abs(med) > 0.3 : samples.length >= 5 && Math.abs(med) > 2)) align() // gros décalage : recalage immédiat
         }
       }
       else if (!wall && loop && el.readyState >= 3) {
