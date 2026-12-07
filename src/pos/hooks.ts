@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getSettings, list, subscribe } from './store'
+import { cachedRows, cacheRows, getSettings, list, subscribe } from './store'
 import { DEFAULT_SETTINGS, type Settings, type TableName, type Tables } from './types'
 
 /** Données d'une table, tenues à jour en temps réel. */
-export function useLive<T extends TableName>(t: T, filter?: (r: Tables[T]) => boolean) {
+export function useLive<T extends TableName>(t: T, filter?: (r: Tables[T]) => boolean, offline = false) {
   const [rows, setRows] = useState<Tables[T][]>([])
   const [ready, setReady] = useState(false)
-  const load = useCallback(() => list(t).then(r => { setRows(filter ? r.filter(filter) : r); setReady(true) }).catch(() => setReady(true)),
+  // offline (télés) : sans réseau, on garde ce qui est affiché ; au démarrage sans réseau, on reprend les dernières données connues
+  const load = useCallback(() => list(t).then(r => { if (offline) cacheRows(t, r); setRows(filter ? r.filter(filter) : r); setReady(true) })
+    .catch(() => { if (offline) { const c = cachedRows<Tables[T]>(t); if (c) setRows(cur => cur.length ? cur : filter ? c.filter(filter) : c) } setReady(true) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t])
   useEffect(() => { load(); return subscribe(t, load) }, [t, load])
   return { rows, ready, reload: load }
 }
 
-export function useSettings() {
-  const [s, setS] = useState<Settings>(DEFAULT_SETTINGS)
-  useEffect(() => { const f = () => getSettings().then(setS); f(); return subscribe('settings', f) }, [])
+export function useSettings(offline = false) {
+  const [s, setS] = useState<Settings>(() => (offline && cachedRows<Settings>('settings_one')?.[0]) || DEFAULT_SETTINGS)
+  useEffect(() => { const f = () => getSettings().then(v => { if (offline) cacheRows('settings_one', [v]); setS(v) }).catch(() => {}); f(); return subscribe('settings', f) }, [offline])
   return s
 }
 

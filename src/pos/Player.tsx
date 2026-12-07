@@ -2,6 +2,7 @@
    boucle calée sur l'horloge → plusieurs écrans en mode synchro changent au même moment. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { mediaSrc } from './store'
+import { pruneCopies, suspectNetwork, useOfflineCopy } from './offline'
 import { activeNow, position } from './signage'
 import type { Media, PlayItem, Playlist } from './types'
 
@@ -18,6 +19,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
   const [srcs, setSrcs] = useState<Record<string, string>>({})
   useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
+  useEffect(() => { if (!preview && media.length) pruneCopies(media.flatMap(m => [m.url, m.url_r270 || '']).filter(u => u && !u.startsWith('idb:'))) }, [media, preview])
   const [now, setNow] = useState(Date.now() + offset)
   useEffect(() => { const i = setInterval(() => setNow(Date.now() + offset), 120); return () => clearInterval(i) }, [offset])
   const base = useRef(sync ? 0 : Date.now() + offset)
@@ -72,7 +74,9 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
 function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, precise, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; precise?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
-  const remote = pre && src0 ? m.url_r270 : src0
+  const remote0 = pre && src0 ? m.url_r270 : src0
+  // internet coupé : la télé lit la copie gardée sur son disque (voir offline.ts)
+  const remote = useOfflineCopy(remote0, m.kind === 'video' && role === 'cur' && !preview)
   // vidéo en boucle : téléchargée une fois et gardée en mémoire → reboucle instantanément, sans re-télécharger (télés LG)
   const src = useLocalCopy(remote, m.kind === 'video' && loop && !preview && !SIMPLE) // télés LG : lecture en direct (depuis la mémoire elles lisent trop lentement et dérivent) // l'aperçu de l'admin ne télécharge pas tout en mémoire
   const v = useRef<HTMLVideoElement>(null)
@@ -125,10 +129,10 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     const iv = setInterval(() => {
       if (aligning) return
       if (el.ended) { if (loop) { if (!(wall && align())) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } } return }
-      if (el.error) { diag('erreur vidéo ' + el.error.code); el.load(); go(); return }
+      if (el.error) { diag('erreur vidéo ' + el.error.code); suspectNetwork(); el.load(); go(); return }
       // vidéo figée (les LG restent parfois coincées au rebouclage) : on la relance à la bonne seconde
       if (wall && !el.paused && !aligning) {
-        if (Math.abs(el.currentTime - lastT) < 0.05) { if (++stall >= 2) { stall = 0; try { el.currentTime = want() } catch { /* */ } const p = el.play(); if (p) p.catch(() => {}) } }
+        if (Math.abs(el.currentTime - lastT) < 0.05) { if (++stall >= 2) { stall = 0; suspectNetwork(); try { el.currentTime = want() } catch { /* */ } const p = el.play(); if (p) p.catch(() => {}) } }
         else stall = 0
         lastT = el.currentTime
       }

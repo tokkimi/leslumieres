@@ -40,12 +40,29 @@ async function clockOffset() {
   return Math.abs(o) < 1500 ? 0 : o
 }
 
+/** Recharge la page seulement si le site répond : une télé qui rechargerait sans internet resterait sur une page d'erreur. */
+function safeReload() {
+  const c = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const t = setTimeout(() => c?.abort(), 8000)
+  fetch('/site.webmanifest?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: c?.signal }).then(r => { clearTimeout(t); if (r.ok) location.reload() }).catch(() => clearTimeout(t))
+}
+
+/* copie locale de la page (voir public/sw-ecran.js) : la télé peut redémarrer même sans internet */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('/sw-ecran.js', { scope: '/diffusion' }).then(() => navigator.serviceWorker.ready).then(reg => setTimeout(() => {
+    try {
+      const files = performance.getEntriesByType('resource').map(e => e.name).filter(n => n.startsWith(location.origin + '/assets/') && !/\.(mp4|webm|mov)(\?|$)/i.test(n))
+      reg.active?.postMessage({ cache: [location.href, ...files] })
+    } catch { /* */ }
+  }, 6000)).catch(() => {})
+}
+
 function App() {
   const [id, setId] = useState<string | null>(() => q.get('e') || store.get<string | null>('pos_screen', null))
-  const screens = useLive('screens')
-  const playlists = useLive('playlists')
-  const media = useLive('media')
-  const settings = useSettings()
+  const screens = useLive('screens', undefined, true)
+  const playlists = useLive('playlists', undefined, true)
+  const media = useLive('media', undefined, true)
+  const settings = useSettings(true)
   const now = useNow(20000)
   const sleeping = asleep(settings, now)
   const sleepRef = useRef(false); sleepRef.current = sleeping
@@ -64,7 +81,7 @@ function App() {
   // chaque nuit vers 4 h 30 : rechargement automatique (mémoire fraîche, horloge remesurée) → le mur reste calé dans la durée
   useEffect(() => {
     const t0 = Date.now()
-    const i = setInterval(() => { const d = new Date(); if (d.getHours() === 4 && d.getMinutes() >= 30 && d.getMinutes() < 35 && Date.now() - t0 > 3600000) location.reload() }, 60000)
+    const i = setInterval(() => { const d = new Date(); if (d.getHours() === 4 && d.getMinutes() >= 30 && d.getMinutes() < 35 && Date.now() - t0 > 3600000) safeReload() }, 60000)
     return () => clearInterval(i)
   }, [])
   // télé sans écran attribué : s'il ne reste qu'un seul écran jamais connecté, elle le prend toute seule
@@ -87,7 +104,7 @@ function App() {
     if (lastCmd.current === null) { lastCmd.current = c?.at ?? 0; return }
     if (!c || c.at <= lastCmd.current) return
     lastCmd.current = c.at
-    if (c.kind === 'reload') location.reload()
+    if (c.kind === 'reload') safeReload()
     if (c.kind === 'identify') { setIdent(true); setTimeout(() => setIdent(false), 60000) }
   }, [sc?.command])
 

@@ -45,6 +45,9 @@ export async function list<T extends TableName>(t: T): Promise<Row<T>[]> {
   }
   return lsGet<Row<T>>(t)
 }
+/* copie locale des dernières données connues : les télés continuent d'afficher si internet tombe (ou redémarrent sans réseau) */
+export function cacheRows(t: string, rows: unknown[]) { try { localStorage.setItem('llc_' + t, JSON.stringify(rows)) } catch { /* */ } }
+export function cachedRows<T>(t: string): T[] | null { try { const v = localStorage.getItem('llc_' + t); return v ? JSON.parse(v) as T[] : null } catch { return null } }
 export async function upsert<T extends TableName>(t: T, row: Row<T>) {
   if (sb) {
     const { error } = await sb.from('ll_' + t).upsert({ id: (row as { id: string }).id, data: row, updated_at: new Date().toISOString() })
