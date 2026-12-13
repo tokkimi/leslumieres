@@ -6,6 +6,7 @@ import { useLive, useNow, useSettings } from '../hooks'
 import { asleep } from '../signage'
 import { keepAwake } from '../orders'
 import { DIAG, Player, SIMPLE } from '../Player'
+import { offlineState } from '../offline'
 import { list, patch } from '../store'
 import '../pos.css'
 
@@ -93,7 +94,7 @@ function App() {
   // signal de présence pour l'admin (en ligne / hors ligne)
   useEffect(() => {
     if (!id) return
-    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · horloge ${Math.round(offsetRef.current)} ms · ${scRef.current?.precise ? 'correcteur précis' : 'correcteur simple'} · vidéo : ${sleepRef.current ? 'veille' : DIAG.msg || '—'}` }) }).catch(() => {})
+    const beat = () => list('screens').then(r => { if (r.some(s => s.id === id)) patch('screens', id, { last_seen: Date.now(), device: `${screen.width}×${screen.height} · ${navigator.userAgent.slice(0, 160)} · ${SIMPLE ? 'mode télé' : 'mode normal'} · fenêtre ${innerWidth}×${innerHeight} · horloge ${Math.round(offsetRef.current)} ms · ${scRef.current?.precise ? 'correcteur précis' : 'correcteur simple'} · vidéo : ${sleepRef.current ? 'veille' : DIAG.msg || '—'} · ${offlineState()}` }) }).catch(() => {})
     beat(); const first = setTimeout(beat, 12000); const i = setInterval(beat, 45000); return () => { clearInterval(i); clearTimeout(first) }
   }, [id])
   // commandes envoyées depuis l'admin

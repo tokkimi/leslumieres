@@ -13,6 +13,32 @@ const blobs: Record<string, string> = {}
 const abs = (u: string) => { try { return new URL(u, location.href).href } catch { return u } }
 const can = () => typeof caches !== 'undefined' && typeof fetch !== 'undefined'
 
+/* témoin renvoyé à l'admin : la télé a-t-elle sa copie de secours, et a-t-elle servi à la dernière coupure ? */
+const COPY: Record<string, string> = {}
+const OUT_KEY = 'll_outage'
+let out: { from: number; used: boolean } | null = null
+const hm = (t: number) => { const d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) }
+function outage(down: boolean) {
+  try {
+    if (down) { out = { from: Date.now(), used: false }; localStorage.setItem(OUT_KEY, JSON.stringify({ from: out.from, to: 0, used: false })) }
+    else if (out) { localStorage.setItem(OUT_KEY, JSON.stringify({ from: out.from, to: Date.now(), used: out.used })); out = null }
+  } catch { /* */ }
+}
+function usedCopy() { if (out && !out.used) { out.used = true; try { localStorage.setItem(OUT_KEY, JSON.stringify({ from: out.from, to: 0, used: true })) } catch { /* */ } } }
+async function checkCopy(u: string) {
+  try { const hit = await (await caches.open(STORE)).match(u); if (hit) { const n = Number(hit.headers.get('content-length')) || 0; COPY[u] = 'ok' + (n ? ' ' + Math.round(n / 1048576) + ' Mo' : '') } else if (!COPY[u]) COPY[u] = 'pas encore' } catch (e) { COPY[u] = 'illisible' }
+}
+/** Résumé court pour le signal de présence. */
+export function offlineState() {
+  if (!can()) return 'secours : non pris en charge'
+  let page = 'non'
+  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) page = 'ok' } catch { /* */ }
+  const u = wanted.values().next().value as string | undefined
+  let last = ''
+  try { const o = JSON.parse(localStorage.getItem(OUT_KEY) || 'null'); if (o) last = ` · dernière coupure ${hm(o.from)}${o.to ? '→' + hm(o.to) : ' (en cours ou télé éteinte)'} ${o.used ? 'copie lue' : 'copie non lue'}` } catch { /* */ }
+  return `secours : page ${page} · copie ${u ? COPY[u] || '?' : '—'}${NET.down ? ' · RÉSEAU COUPÉ' : ''}${last}`
+}
+
 /** Le réseau répond-il ? (on interroge le serveur de la vidéo elle-même, sans rien télécharger) */
 async function ping(url: string) {
   const c = typeof AbortController !== 'undefined' ? new AbortController() : null
@@ -28,8 +54,8 @@ async function probe(urgent = false) {
   probing = true
   const ok = await ping(url)
   probing = false
-  if (ok) { NET.fails = 0; NET.oks++; if (NET.down && NET.oks >= 3) { NET.down = false; tell() } } // retour seulement quand la connexion tient depuis un moment
-  else { NET.oks = 0; NET.fails++; if (!NET.down && (urgent || NET.fails >= 2)) { NET.down = true; tell() } }
+  if (ok) { NET.fails = 0; NET.oks++; if (NET.down && NET.oks >= 3) { NET.down = false; outage(false); tell() } } // retour seulement quand la connexion tient depuis un moment
+  else { NET.oks = 0; NET.fails++; if (!NET.down && (urgent || NET.fails >= 2)) { NET.down = true; outage(true); tell() } }
 }
 let started = false
 function start() {
@@ -55,9 +81,10 @@ async function store(url: string) {
       if (!a || !b || a === b) return
       delete blobs[url]
     }
+    COPY[url] = 'en cours'
     const r = await fetch(url, { cache: 'no-store' })
-    if (r.ok && r.status === 200) await c.put(url, r)
-  } catch { /* disque plein ou réseau coupé : on réessaiera au prochain démarrage */ }
+    if (r.ok && r.status === 200) { await c.put(url, r); await checkCopy(url) } else COPY[url] = 'refusée ' + r.status
+  } catch (e) { COPY[url] = 'échec ' + String((e as Error)?.name || e).slice(0, 30) /* disque plein ou réseau coupé : on réessaiera au prochain démarrage */ }
 }
 let queue: Promise<void> = Promise.resolve()
 async function localUrl(url: string) {
@@ -78,9 +105,9 @@ export function useOfflineCopy(url: string | undefined, on: boolean) {
   useEffect(() => {
     if (!on || !url || url.startsWith('blob:') || !can()) return
     const u = abs(url)
-    wanted.add(u); start()
+    wanted.add(u); start(); checkCopy(u)
     let live = true
-    const sync = () => { bump(n => n + 1); if (NET.down) localUrl(u).then(l => { if (live) setLocal(l) }) }
+    const sync = () => { bump(n => n + 1); if (NET.down) localUrl(u).then(l => { if (live) { setLocal(l); if (l) usedCopy() } }) }
     subs.add(sync); sync()
     // la copie se fait une minute après le démarrage, une vidéo à la fois, pour ne pas gêner la lecture
     const t = setTimeout(() => { queue = queue.then(() => store(u)) }, 60000)
