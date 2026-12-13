@@ -31,7 +31,7 @@ async function checkCopy(u: string) {
 let PAGE = '?'
 let PAGE_ERR = ''
 /** La page d'affichage signale ici un refus d'installation de sa copie locale. */
-export function pageError(e: unknown) { PAGE_ERR = String((e as Error)?.name || e).slice(0, 30) }
+export function pageError(e: unknown) { PAGE_ERR = (String((e as Error)?.name || '') + ' ' + String((e as Error)?.message || e)).slice(0, 170) + ' @' + location.pathname }
 async function checkPage() {
   try {
     if (!navigator.serviceWorker) { PAGE = 'non pris en charge'; return }
