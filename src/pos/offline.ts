@@ -28,11 +28,26 @@ function usedCopy() { if (out && !out.used) { out.used = true; try { localStorag
 async function checkCopy(u: string) {
   try { const hit = await (await caches.open(STORE)).match(u); if (hit) { const n = Number(hit.headers.get('content-length')) || 0; COPY[u] = 'ok' + (n ? ' ' + Math.round(n / 1048576) + ' Mo' : '') } else if (!COPY[u]) COPY[u] = 'pas encore' } catch (e) { COPY[u] = 'illisible' }
 }
+let PAGE = '?'
+let PAGE_ERR = ''
+/** La page d'affichage signale ici un refus d'installation de sa copie locale. */
+export function pageError(e: unknown) { PAGE_ERR = String((e as Error)?.name || e).slice(0, 30) }
+async function checkPage() {
+  try {
+    if (!navigator.serviceWorker) { PAGE = 'non pris en charge'; return }
+    const reg = await navigator.serviceWorker.getRegistration('/diffusion')
+    const c = await caches.open('ll-ecran-v1')
+    const hit = await c.match(location.href, { ignoreSearch: true })
+    const n = (await c.keys()).length
+    const ctl = navigator.serviceWorker.controller ? '' : ' sans contrôle'
+    PAGE = !reg ? 'non installée' + (PAGE_ERR ? ' ' + PAGE_ERR : '') : !reg.active ? 'en installation' : hit ? `ok ${n} fichiers${ctl}` : `sans copie ${n} fichiers${ctl}`
+  } catch (e) { PAGE = 'erreur ' + ((e as Error)?.name || '') }
+}
 /** Résumé court pour le signal de présence. */
 export function offlineState() {
   if (!can()) return 'secours : non pris en charge'
-  let page = 'non'
-  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) page = 'ok' } catch { /* */ }
+  checkPage()
+  const page = PAGE
   const u = wanted.values().next().value as string | undefined
   let last = ''
   try { const o = JSON.parse(localStorage.getItem(OUT_KEY) || 'null'); if (o) last = ` · dernière coupure ${hm(o.from)}${o.to ? '→' + hm(o.to) : ' (en cours ou télé éteinte)'} ${o.used ? 'copie lue' : 'copie non lue'}` } catch { /* */ }

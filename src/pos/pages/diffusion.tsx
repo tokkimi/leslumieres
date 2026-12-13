@@ -6,7 +6,7 @@ import { useLive, useNow, useSettings } from '../hooks'
 import { asleep } from '../signage'
 import { keepAwake } from '../orders'
 import { DIAG, Player, SIMPLE } from '../Player'
-import { offlineState } from '../offline'
+import { offlineState, pageError } from '../offline'
 import { list, patch } from '../store'
 import '../pos.css'
 
@@ -55,7 +55,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       const files = performance.getEntriesByType('resource').map(e => e.name).filter(n => n.startsWith(location.origin + '/assets/') && !/\.(mp4|webm|mov)(\?|$)/i.test(n))
       reg.active?.postMessage({ cache: [location.href, ...files] })
     } catch { /* */ }
-  }, 6000)).catch(() => {})
+  }, 6000)).catch(e => pageError(e))
 }
 
 function App() {
