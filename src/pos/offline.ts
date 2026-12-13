@@ -31,7 +31,10 @@ async function checkCopy(u: string) {
 let PAGE = '?'
 let PAGE_ERR = ''
 /** La page d'affichage signale ici un refus d'installation de sa copie locale. */
-export function pageError(e: unknown) { PAGE_ERR = (String((e as Error)?.name || '') + ' ' + String((e as Error)?.message || e)).slice(0, 170) + ' @' + location.pathname }
+export function pageError(e: unknown) {
+  const m = String((e as Error)?.message || e)
+  PAGE_ERR = /SSL certificate/i.test(m) ? '(certificat du site refusé par la télé)' : (String((e as Error)?.name || '') + ' ' + m.replace(/^.*\): /, '')).slice(0, 80)
+}
 async function checkPage() {
   try {
     if (!navigator.serviceWorker) { PAGE = 'non pris en charge'; return }
