@@ -1,5 +1,8 @@
 /* Vidéos des écrans quand internet tombe.
-   Tant que le réseau marche, rien ne change : la télé lit la vidéo en direct.
+   Écran avec `local` activé : la télé lit en permanence la copie de son disque. Sans cela, une télé LG retélécharge
+   la vidéo entière à chaque tour (45 Mo toutes les 77 s : plus de 250 Go par jour pour 6 écrans).
+   Si elle lit mal sa copie, elle revient seule à la lecture en direct pour la journée (voir badCopy).
+   Sinon : tant que le réseau marche, rien ne change : la télé lit la vidéo en direct.
    En arrière-plan, elle en garde une copie sur son disque ; si le réseau ne répond plus, elle lit cette copie,
    puis revient à la lecture en direct quand la connexion est rétablie. */
 import { useEffect, useState } from 'react'
@@ -15,6 +18,17 @@ const can = () => typeof caches !== 'undefined' && typeof fetch !== 'undefined'
 
 /* témoin renvoyé à l'admin : la télé a-t-elle sa copie de secours, et a-t-elle servi à la dernière coupure ? */
 const COPY: Record<string, string> = {}
+/* copies que cette télé n'arrive pas à lire correctement : lecture en direct pendant 20 h, puis nouvel essai */
+const BAD_KEY = 'll_badcopy'
+const bads = (): Record<string, { at: number; why: string }> => { try { return JSON.parse(localStorage.getItem(BAD_KEY) || '{}') } catch { return {} } }
+const isBad = (u: string) => { const b = bads()[u]; return !!b && Date.now() - b.at < 72000000 }
+/** La copie locale est mal lue par cette télé : retour immédiat à la lecture en direct. */
+export function badCopy(blobUrl: string, why: string) {
+  const u = Object.keys(blobs).find(k => blobs[k] === blobUrl); if (!u) return
+  try { localStorage.setItem(BAD_KEY, JSON.stringify({ ...bads(), [u]: { at: Date.now(), why } })) } catch { /* */ }
+  try { URL.revokeObjectURL(blobUrl) } catch { /* */ }
+  delete blobs[u]; tell()
+}
 const OUT_KEY = 'll_outage'
 let out: { from: number; used: boolean } | null = null
 const hm = (t: number) => { const d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) }
@@ -54,7 +68,8 @@ export function offlineState() {
   const u = wanted.values().next().value as string | undefined
   let last = ''
   try { const o = JSON.parse(localStorage.getItem(OUT_KEY) || 'null'); if (o) last = ` · dernière coupure ${hm(o.from)}${o.to ? '→' + hm(o.to) : ' (en cours ou télé éteinte)'} ${o.used ? 'copie lue' : 'copie non lue'}` } catch { /* */ }
-  return `secours : page ${page} · copie ${u ? COPY[u] || '?' : '—'}${NET.down ? ' · RÉSEAU COUPÉ' : ''}${last}`
+  const b = u ? bads()[u] : undefined
+  return `${u && blobs[u] ? 'lit sa copie · ' : b && u && isBad(u) ? `copie abandonnée (${b.why}) · ` : ''}secours : page ${page} · copie ${u ? COPY[u] || '?' : '—'}${NET.down ? ' · RÉSEAU COUPÉ' : ''}${last}`
 }
 
 /** Le réseau répond-il ? (on interroge le serveur de la vidéo elle-même, sans rien télécharger) */
@@ -98,6 +113,7 @@ async function store(url: string) {
       const a = r?.ok ? r.headers.get('content-length') : null, b = hit.headers.get('content-length')
       if (!a || !b || a === b) return
       delete blobs[url]
+      try { const l = bads(); delete l[url]; localStorage.setItem(BAD_KEY, JSON.stringify(l)) } catch { /* */ }
     }
     COPY[url] = 'en cours'
     const r = await fetch(url, { cache: 'no-store' })
@@ -105,7 +121,8 @@ async function store(url: string) {
   } catch (e) { COPY[url] = 'échec ' + String((e as Error)?.name || e).slice(0, 30) /* disque plein ou réseau coupé : on réessaiera au prochain démarrage */ }
 }
 let queue: Promise<void> = Promise.resolve()
-async function localUrl(url: string) {
+async function localUrl(url: string, always = false) {
+  if (always && isBad(url)) return undefined
   if (blobs[url]) return blobs[url]
   if (!can()) return undefined
   try { const hit = await (await caches.open(STORE)).match(url); if (!hit) return undefined; return (blobs[url] = URL.createObjectURL(await hit.blob())) } catch { return undefined }
@@ -117,7 +134,7 @@ export async function pruneCopies(keep: string[]) {
 }
 
 /** Adresse à lire : la vidéo en direct, ou sa copie locale quand le réseau ne répond plus. */
-export function useOfflineCopy(url: string | undefined, on: boolean) {
+export function useOfflineCopy(url: string | undefined, on: boolean, always = false) {
   const [local, setLocal] = useState<string | undefined>(undefined)
   const [, bump] = useState(0)
   useEffect(() => {
@@ -125,11 +142,11 @@ export function useOfflineCopy(url: string | undefined, on: boolean) {
     const u = abs(url)
     wanted.add(u); start(); checkCopy(u)
     let live = true
-    const sync = () => { bump(n => n + 1); if (NET.down) localUrl(u).then(l => { if (live) { setLocal(l); if (l) usedCopy() } }) }
+    const sync = () => { bump(n => n + 1); const cut = NET.down; if (cut || always) localUrl(u, !cut).then(l => { if (live) { setLocal(l); if (l && cut) usedCopy() } }) }
     subs.add(sync); sync()
     // la copie se fait une minute après le démarrage, une vidéo à la fois, pour ne pas gêner la lecture
-    const t = setTimeout(() => { queue = queue.then(() => store(u)) }, 60000)
+    const t = setTimeout(() => { queue = queue.then(() => store(u)).then(() => { if (live && always) sync() }) }, 60000)
     return () => { live = false; subs.delete(sync); wanted.delete(u); clearTimeout(t) }
-  }, [url, on])
-  return on && NET.down && local ? local : url
+  }, [url, on, always])
+  return on && (NET.down || always) && local ? local : url
 }

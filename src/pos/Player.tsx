@@ -2,7 +2,7 @@
    boucle calée sur l'horloge → plusieurs écrans en mode synchro changent au même moment. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { mediaSrc } from './store'
-import { pruneCopies, suspectNetwork, useOfflineCopy } from './offline'
+import { badCopy, pruneCopies, suspectNetwork, useOfflineCopy } from './offline'
 import { activeNow, position } from './signage'
 import type { Media, PlayItem, Playlist } from './types'
 
@@ -13,9 +13,9 @@ export const SIMPLE = q === '1' || (q !== '0' && typeof navigator !== 'undefined
 
 const SLIDE = new Set(['glisse-gauche', 'glisse-droite', 'glisse-haut'])
 
-type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical'; turn?: number; precise?: boolean }
+type Props = { playlist: Playlist | null; media: Media[]; sync: boolean; offset?: number; preview?: boolean; orientation?: 'horizontal' | 'vertical'; turn?: number; precise?: boolean; local?: boolean }
 
-export function Player({ playlist, media, sync, offset = 0, preview, orientation, turn, precise }: Props) {
+export function Player({ playlist, media, sync, offset = 0, preview, orientation, turn, precise, local }: Props) {
   const byId = useMemo(() => Object.fromEntries(media.map(m => [m.id, m])), [media])
   const [srcs, setSrcs] = useState<Record<string, string>>({})
   useEffect(() => { let live = true; Promise.all(media.map(async m => [m.id, await mediaSrc(m)] as const)).then(r => live && setSrcs(Object.fromEntries(r))); return () => { live = false } }, [media])
@@ -58,7 +58,7 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
       : role === 'prev' ? (SLIDE.has(t) ? `sg-out-${t} ${ms}ms cubic-bezier(.4,0,.2,1) 0ms both` : undefined) : undefined
     // la vidéo suivante ne se charge que dans les dernières secondes : les télés ont peu de décodeurs vidéo
     const src = role === 'next' && m.kind === 'video' && pos.remaining > 8000 ? undefined : srcs[m.id]
-    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} preview={preview} precise={precise} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
+    return <Layer key={key} m={m} src={src} item={item} role={role} elapsed={role === 'cur' ? pos.elapsed : 0} sync={sync} loop={solo} offset={offset} screen={orientation} turn={turn} preview={preview} precise={precise} local={local} style={{ animation: anim, zIndex: role === 'cur' ? 3 : role === 'prev' ? 2 : 1 }} />
   }
   if (SIMPLE && !preview) return <div className="sg sg--simple">{layer(curKey, pos.index, 'cur')}</div>
   return (
@@ -71,12 +71,12 @@ export function Player({ playlist, media, sync, offset = 0, preview, orientation
   )
 }
 
-function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, precise, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; precise?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
+function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, screen, turn, preview, precise, local, style }: { m: Media; src?: string; item: PlayItem; role: 'cur' | 'prev' | 'next'; elapsed: number; sync: boolean; loop: boolean; offset?: number; turn?: number; preview?: boolean; precise?: boolean; local?: boolean; screen?: 'horizontal' | 'vertical'; style: React.CSSProperties }) {
   // télé tournée : vidéo déjà pivotée si on l'a, sinon on pivote le visuel lui-même (les photos pivotent sans souci)
   const pre = !!turn && turn === 270 && m.kind === 'video' && !!m.url_r270
   const remote0 = pre && src0 ? m.url_r270 : src0
   // internet coupé : la télé lit la copie gardée sur son disque (voir offline.ts)
-  const remote = useOfflineCopy(remote0, m.kind === 'video' && role === 'cur' && !preview)
+  const remote = useOfflineCopy(remote0, m.kind === 'video' && role === 'cur' && !preview, !!local)
   // vidéo en boucle : téléchargée une fois et gardée en mémoire → reboucle instantanément, sans re-télécharger (télés LG)
   const src = useLocalCopy(remote, m.kind === 'video' && loop && !preview && !SIMPLE) // télés LG : lecture en direct (depuis la mémoire elles lisent trop lentement et dérivent) // l'aperçu de l'admin ne télécharge pas tout en mémoire
   const v = useRef<HTMLVideoElement>(null)
@@ -100,6 +100,24 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     let aligning = false, lastAlign = -1e9, checkLat = false
     let lat = (() => { try { const v = parseFloat(localStorage.getItem(LAT_KEY) || ''); return Number.isFinite(v) ? v : precise ? 1.5 : 0.1 } catch { return precise ? 1.5 : 0.1 } })()
     const samples: number[] = []
+    // lecture depuis la copie de la télé : on vérifie qu'elle tient le rythme, sinon retour à la lecture en direct
+    const fromCopy = el.src.startsWith('blob:')
+    let winAt = -1, winT = 0, slowWins = 0, moveT = -1, moveAt = performance.now()
+    const realigns: number[] = []
+    const giveUp = (why: string) => { diag('copie abandonnée : ' + why); badCopy(el.src, why) }
+    const watchCopy = () => {
+      const t = performance.now(), ct = el.currentTime
+      if (el.error) { giveUp('erreur ' + el.error.code); return true }
+      if (Math.abs(ct - moveT) > 0.05) { moveT = ct; moveAt = t } else if (t - moveAt > 20000) { giveUp('figée'); return true }
+      if (el.paused || aligning || ct < winT) { winAt = -1; winT = ct; return false }
+      if (winAt < 0) { winAt = t; winT = ct; return false }
+      if (t - winAt >= 30000) {
+        const rate = (ct - winT) / ((t - winAt) / 1000)
+        slowWins = rate < 0.95 ? slowWins + 1 : 0; winAt = t; winT = ct
+        if (slowWins >= 2) { giveUp('trop lente ' + rate.toFixed(2)); return true }
+      }
+      return false
+    }
     const align = () => {
       const D = el.duration; if (!wall || aligning || !Number.isFinite(D) || performance.now() - lastAlign < (precise ? 15000 : 60000)) return false
       // apprend le temps de démarrage réel de cette télé à partir de l'écart stable mesuré depuis le dernier recalage
@@ -107,6 +125,10 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
         const m = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)]
         if (precise && Math.abs(m) < 8) lat = Math.min(6, Math.max(0, lat - m * 0.8)) // délai de démarrage propre à cette télé (les LG : 1,5 à 5 s)
         try { localStorage.setItem(LAT_KEY, lat.toFixed(3)) } catch { /* */ }
+      }
+      if (fromCopy) {
+        winAt = -1; realigns.push(performance.now()); while (realigns.length && performance.now() - realigns[0] > 900000) realigns.shift()
+        if (realigns.length > 5) { giveUp('décalages répétés'); return true }
       }
       samples.length = 0
       aligning = true; lastAlign = performance.now()
@@ -127,6 +149,7 @@ function Layer({ m, src: src0, item, role, elapsed, sync, loop, offset = 0, scre
     // surveillance : si la vidéo s'arrête ou ne démarre pas, on la relance (puis on la recharge)
     // surveillance douce : on relance seulement une vidéo en pause ; on ne recharge qu'en cas d'erreur réelle
     const iv = setInterval(() => {
+      if (fromCopy && watchCopy()) return
       if (aligning) return
       if (el.ended) { if (loop) { if (!(wall && align())) { try { el.currentTime = sync ? want() : 0 } catch { /* */ } go() } } return }
       if (el.error) { diag('erreur vidéo ' + el.error.code); suspectNetwork(); el.load(); go(); return }

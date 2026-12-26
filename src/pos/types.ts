@@ -68,6 +68,7 @@ export type Screen = {
   playlist_id: string | null
   sync: boolean                // tous les écrans synchronisés changent de visuel ensemble
   last_seen?: number
+  local?: boolean               // la télé lit la copie gardée sur son disque au lieu de retélécharger la vidéo à chaque tour
   precise?: boolean             // nouveau correcteur de synchro (activé écran par écran)
   device?: string               // appareil qui affiche l'écran (diagnostic)
   command?: { kind: 'reload' | 'identify'; at: number }

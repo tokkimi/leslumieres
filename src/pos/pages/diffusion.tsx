@@ -127,7 +127,7 @@ function App() {
   return (
     <div className="dif" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false) }}>
       <div className="dif__stage" style={stage}>
-        {sleeping ? <div className="sg" style={{ background: '#000' }} /> : <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} turn={turn} precise={!!sc.precise} />}
+        {sleeping ? <div className="sg" style={{ background: '#000' }} /> : <Player playlist={pl} media={media.rows} sync={sc.sync} offset={offset} orientation={sc.orientation} turn={turn} precise={!!sc.precise} local={!!sc.local} />}
         {ident && <div className="dif__id" style={turn ? { left: '50%', top: '50%', right: 'auto', bottom: 'auto', width: '100vh', height: '100vw', transform: `translate(-50%, -50%) rotate(${turn}deg)` } : undefined}><span style={{ position: 'absolute', top: '3vmin', left: 0, right: 0, color: 'var(--p-or)', fontSize: '5vmin' }}>▲ HAUT ▲</span><span>Écran</span><b>{sc.name}</b><span>{sc.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} · {pl?.name || 'aucune playlist'}</span></div>}
       </div>
       {hint && !SIMPLE && <div className="dif__hint">Plein écran : touche OK de la télécommande (facultatif)</div>}
